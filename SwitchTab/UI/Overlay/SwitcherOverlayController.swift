@@ -545,7 +545,8 @@ final class SwitcherOverlayController {
             if let triggerCommand = SwitcherOverlayTriggerPolicy.command(
                 keyCode: event.keyCode,
                 modifiers: event.shortcutModifiers,
-                triggerShortcut: triggerShortcut
+                triggerShortcut: triggerShortcut,
+                triggerReleaseModifiers: triggerReleaseModifiers
             ) {
                 _ = handle(triggerCommand)
                 return true

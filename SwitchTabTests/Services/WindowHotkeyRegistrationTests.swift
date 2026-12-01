@@ -105,6 +105,38 @@ final class WindowHotkeyRegistrationTests: XCTestCase {
     }
 
     @MainActor
+    func testReverseInvocationTracksTheModifiersAndKeyOfItsRegisteredBinding() throws {
+        let configured = ShortcutSetting(
+            id: "window-switching",
+            mode: .currentAppWindowSwitching,
+            keyEquivalent: "K",
+            modifiers: ["command"],
+            isUsable: true
+        )
+        let reverse = configured.reverseVariant(id: "\(configured.id)-reverse")
+        for rejected in [configured, reverse] {
+            let registrar = ApplicationSwitchingRecordingRegistrar { $0 != rejected }
+            let controller = WindowSwitchingHotkeyController(hotkeyService: HotkeyService(registrar: registrar))
+            XCTAssertTrue(controller.register(
+                setting: configured,
+                configurations: [],
+                forwardHandler: {},
+                reverseHandler: {}
+            ))
+
+            let reverseTrigger = try XCTUnwrap(controller.triggerShortcut(reverse: true))
+            let expected = rejected == reverse ? ShortcutSetting.fallbackCurrentAppWindowSwitching : configured
+            XCTAssertEqual(reverseTrigger.keyCode, expected.keyCode)
+            XCTAssertEqual(reverseTrigger.modifiers, expected.modifiers)
+            let held = SwitcherShortcutModifiers(modifiers: expected.modifiers)
+            XCTAssertEqual(SwitcherOverlayExternalEventPolicy.decision(
+                for: .flagsChanged(activeModifiers: held),
+                triggerReleaseModifiers: .releaseRelevantModifiers(reverseTrigger)
+            ), .none)
+        }
+    }
+
+    @MainActor
     func testExactRestoreKeepsMixedPairAndItsDiagnostic() {
         let previousService = HotkeyService(registrar: ApplicationSwitchingRecordingRegistrar {
             $0 != Self.windowReverse

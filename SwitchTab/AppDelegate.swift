@@ -215,6 +215,15 @@ final class ShortcutRecordingHotkeyLifecycle {
 struct WindowSwitchingHotkeyController {
     let hotkeyService: HotkeyService
 
+    func triggerShortcut(reverse: Bool) -> ShortcutSetting? {
+        let bindings = hotkeyService.registeredSettings(for: .currentAppWindowSwitching)
+        guard reverse, bindings.count == 2 else { return bindings.first }
+        // Each direction can fall back independently. The overlay expects the
+        // forward form of the binding whose modifiers started this session.
+        let reverseBinding = bindings[1]
+        return reverseBinding.reverseVariant(id: reverseBinding.id)
+    }
+
     func register(
         setting windowSetting: ShortcutSetting,
         configurations: [SwitcherShortcutConfiguration],
@@ -695,7 +704,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 freshIndex: snapshot.selectedIndex,
                 retainingSession: retainingSession
             ),
-            triggerShortcut: windowTriggerShortcut(),
+            triggerShortcut: windowTriggerShortcut(reverse: reverse && !retainingSession),
             alternateModeKeyCode: alternateModeKeyCode(activeMode: .currentAppWindowSwitching),
             retainingSession: retainingSession,
             onClose: { [weak self, weak overlayController] item, presentationID in
@@ -1310,8 +1319,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         return windowShortcut.displayText
     }
 
-    private func windowTriggerShortcut() -> ShortcutSetting {
-        hotkeyService.registeredSetting(for: .currentAppWindowSwitching)
+    private func windowTriggerShortcut(reverse: Bool) -> ShortcutSetting {
+        WindowSwitchingHotkeyController(hotkeyService: hotkeyService).triggerShortcut(reverse: reverse)
             ?? configuredShortcut(for: .currentAppWindowSwitching)
     }
 
