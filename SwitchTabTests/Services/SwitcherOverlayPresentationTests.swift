@@ -16,6 +16,8 @@ enum SwitcherOverlayPresentationTests {
         try testMaximumScaleWindowGridFitsVisibleScreenHeight()
         try testSingleItemLayoutFitsContentInsteadOfUsingWideMinimum()
         try testTwoItemLayoutFitsTwoColumns()
+        try testTwoLargeTilesWrapOnNarrowScreens()
+        try testWrappedApplicationCaptionsFitWithinPanel()
         try testOverlaySizeScaleScalesLayout()
         try testOverlaySizeScaleScalesMultiRowLayout()
         try testOverlaySizeScaleClampsOutOfRangeValues()
@@ -192,6 +194,40 @@ enum SwitcherOverlayPresentationTests {
                 + metrics.panelTopPadding
                 + metrics.panelBottomPadding
         )
+    }
+
+    static func testTwoLargeTilesWrapOnNarrowScreens() throws {
+        for height in [480, 900] {
+            let layout = SwitcherOverlayLayoutPolicy.presentationLayout(
+                itemCount: 2,
+                screenSize: CGSize(width: 600, height: height),
+                scale: OverlaySizeScale(OverlaySizeScale.maximum)
+            )
+            try expectEqual(layout.gridColumnCount, 1)
+            try expectEqual(layout.requiresSelectionScrolling, height == 480)
+            let metrics = layout.metrics
+            let rows = height == 480 ? 1 : 2
+            try expectEqual(
+                layout.size.height,
+                CGFloat(rows) * metrics.tileSize.height + CGFloat(rows - 1) * metrics.gridSpacing
+                    + metrics.panelTopPadding + metrics.panelBottomPadding
+            )
+        }
+    }
+
+    static func testWrappedApplicationCaptionsFitWithinPanel() throws {
+        let layout = SwitcherOverlayLayoutPolicy.presentationLayout(
+            itemCount: 2,
+            screenSize: CGSize(width: 400, height: 900),
+            mode: .applicationSwitching,
+            scale: OverlaySizeScale(OverlaySizeScale.maximum)
+        )
+        try expectEqual(layout.gridColumnCount, 1)
+        let captionWidth = ApplicationSwitcherCaptionLayoutPolicy.width(
+            index: 1, columnCount: layout.gridColumnCount, metrics: layout.metrics
+        )
+        try expectTrue(captionWidth <= layout.size.width - layout.metrics.panelHorizontalPadding * 2)
+        try expectTrue(captionWidth > layout.metrics.tileSize.width)
     }
 
     static func testOverlaySizeScaleScalesLayout() throws {
