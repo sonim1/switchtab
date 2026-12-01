@@ -888,26 +888,24 @@ private final class PermissionRecoveryScenario {
     init(
         destination: PermissionSettingsDestination = .accessibility,
         appURL: URL,
-        settingsApplication: TestPermissionRecoveryRunningApplication =
-            TestPermissionRecoveryRunningApplication(
-                processIdentifier: 4101,
-                isActive: false
-            ),
-        finderApplication: TestPermissionRecoveryRunningApplication =
-            TestPermissionRecoveryRunningApplication(
-                processIdentifier: 5100,
-                isActive: false,
-                bundleIdentifier: "com.apple.finder",
-                bundleURL: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
-            ),
+        finderApplication: TestPermissionRecoveryRunningApplication? = nil,
         waitsForActivation: Bool = false
     ) {
         self.destination = destination
         self.appURL = appURL
-        self.settingsApplication = settingsApplication
+        settingsApplication = TestPermissionRecoveryRunningApplication(
+            processIdentifier: 4101,
+            isActive: false
+        )
         wrongPIDApplication = TestPermissionRecoveryRunningApplication(
             processIdentifier: settingsApplication.processIdentifier + 1,
             isActive: true
+        )
+        let finderApplication = finderApplication ?? TestPermissionRecoveryRunningApplication(
+            processIdentifier: 5100,
+            isActive: false,
+            bundleIdentifier: "com.apple.finder",
+            bundleURL: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
         )
         self.finderApplication = finderApplication
         wrongFinderApplication = TestPermissionRecoveryRunningApplication(
