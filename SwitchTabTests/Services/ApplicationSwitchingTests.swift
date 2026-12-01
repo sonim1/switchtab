@@ -85,6 +85,7 @@ enum ApplicationSwitchingTests {
         try testWindowCountLoaderDefersWorkFromCaller()
         try testWindowCountLoaderKeepsOnlyNewestPendingRequest()
         try testWindowCountLoaderSuppressesSupersededCompletion()
+        try testWindowCountLoaderCancellationDropsPendingAndRemainingWork()
         try testTerminationServiceReportsAcceptedAndRejectedRequests()
         try testTerminationIdentityUsesStableBundleOrProcessIdentifier()
         try testTerminationIdentityRejectsNonRegularOrUnterminatedSnapshots()
@@ -1184,13 +1185,14 @@ enum ApplicationSwitchingTests {
         ]
         let counts = [81: 4, 82: 0]
 
-        let counted = ApplicationSwitcherWindowCountPolicy.addingCounts(
-            to: applications,
-            windowCount: { counts[$0.processIdentifier] }
-        )
-
-        try expectEqual(counted.map(\.switcherListItem.subtitle), ["4", "0", nil])
-        try expectEqual(counted.map(\.id), applications.map(\.id))
+        let completion = DispatchSemaphore(value: 0)
+        let loader = ApplicationWindowCountLoader(windowCount: { counts[$0.processIdentifier] })
+        loader.load(applications: applications) { counted in
+            XCTAssertEqual(counted.map(\.switcherListItem.subtitle), ["4", "0", nil])
+            XCTAssertEqual(counted.map(\.id), applications.map(\.id))
+            completion.signal()
+        }
+        try expectEqual(completion.wait(timeout: .now() + 1), .success)
     }
 
     static func testWindowCountLoaderDefersWorkFromCaller() throws {
@@ -1199,9 +1201,7 @@ enum ApplicationSwitchingTests {
         let completion = DispatchSemaphore(value: 0)
         let loader = ApplicationWindowCountLoader(
             queue: workerQueue,
-            loadCounts: { applications in
-                applications.map { $0.withWindowCount(1) }
-            }
+            windowCount: { _ in 1 }
         )
 
         loader.load(applications: [
@@ -1224,9 +1224,9 @@ enum ApplicationSwitchingTests {
         let completion = DispatchSemaphore(value: 0)
         let loader = ApplicationWindowCountLoader(
             queue: workerQueue,
-            loadCounts: { applications in
-                recorder.recordExecution(applications.map(\.id))
-                return applications.map { $0.withWindowCount(1) }
+            windowCount: { application in
+                recorder.recordExecution([application.id])
+                return 1
             }
         )
 
@@ -1255,18 +1255,19 @@ enum ApplicationSwitchingTests {
         let completion = DispatchSemaphore(value: 0)
         let loader = ApplicationWindowCountLoader(
             queue: workerQueue,
-            loadCounts: { applications in
-                recorder.recordExecution(applications.map(\.id))
-                firstLoadStarted.signal()
-                if applications.first?.id == "1" {
+            windowCount: { application in
+                recorder.recordExecution([application.id])
+                if application.id == "1" {
+                    firstLoadStarted.signal()
                     _ = releaseFirstLoad.wait(timeout: .now() + 1)
                 }
-                return applications.map { $0.withWindowCount(1) }
+                return 1
             }
         )
 
         loader.load(applications: [
-            makeApplication(id: "1", processIdentifier: 1)
+            makeApplication(id: "1", processIdentifier: 1),
+            makeApplication(id: "stale", processIdentifier: 4)
         ]) { applications in
             recorder.recordCompletion(applications.map(\.id))
             completion.signal()
@@ -1289,6 +1290,38 @@ enum ApplicationSwitchingTests {
         try expectEqual(recorder.executions, ["1", "3"])
         try expectEqual(recorder.completions, ["3"])
         try expectEqual(completion.wait(timeout: .now() + 0.05), .timedOut)
+    }
+
+    static func testWindowCountLoaderCancellationDropsPendingAndRemainingWork() throws {
+        let queue = DispatchQueue(label: "ApplicationSwitchingTests.cancel-counts")
+        let started = DispatchSemaphore(value: 0)
+        let resume = DispatchSemaphore(value: 0)
+        let recorder = WindowCountLoaderRecorder()
+        let loader = ApplicationWindowCountLoader(queue: queue) { application in
+            recorder.recordExecution([application.id])
+            if application.id == "1" {
+                started.signal()
+                _ = resume.wait(timeout: .now() + 1)
+            }
+            return 1
+        }
+        let apps = (1...3).map { makeApplication(id: String($0), processIdentifier: $0) }
+        let completion: @Sendable ([ApplicationItem]) -> Void = { counted in
+            recorder.recordCompletion(counted.map(\.id))
+        }
+        loader.load(applications: apps, completion: completion)
+        try expectEqual(started.wait(timeout: .now() + 1), .success)
+        loader.load(applications: [apps[2]], completion: completion)
+        loader.cancel()
+        resume.signal()
+        queue.sync {}
+        try expectEqual(recorder.executions, ["1"])
+        try expectEqual(recorder.completions, [])
+
+        loader.load(applications: [apps[1]], completion: completion)
+        queue.sync {}
+        try expectEqual(recorder.executions, ["1", "2"])
+        try expectEqual(recorder.completions, ["2"])
     }
 
     static func testTerminationServiceReportsAcceptedAndRejectedRequests() throws {

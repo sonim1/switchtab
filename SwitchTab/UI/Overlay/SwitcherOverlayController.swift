@@ -258,7 +258,10 @@ final class SwitcherOverlayController {
             presentationPointerLocation = NSEvent.mouseLocation
             presentationModel.advanceScrollToken()
             updatePresentationLayout(session: session, panel: panel)
-            requestSelectedAccessibilityFocusIfSelectionChanged(from: selectedItemID)
+            if session.selectedItem?.id != selectedItemID {
+                requestSelectedAccessibilityFocus()
+                requestSelectedThumbnail()
+            }
         case .cancelled:
             apply(.cancelled)
         case .none, .confirmed, .closeRequested, .quitRequested, .modeSwitchRequested:

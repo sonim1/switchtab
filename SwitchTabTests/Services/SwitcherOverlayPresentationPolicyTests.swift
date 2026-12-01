@@ -543,7 +543,7 @@ enum SwitcherOverlayPresentationPolicyTests {
         let items = closeTestItems(count: 3)
         var requestedIDs: [String] = []
 
-        controller.present(
+        let presentationID = try XCTUnwrap(controller.present(
             mode: .currentAppWindowSwitching,
             items: items,
             selectedIndex: 1,
@@ -553,10 +553,13 @@ enum SwitcherOverlayPresentationPolicyTests {
                 }
                 requestedIDs.append(item.id)
             }
-        )
+        ))
         _ = controller.handle(.moveDown)
-
         try expectEqual(requestedIDs, [items[1].id, items[2].id])
+        controller.confirmWindowDisappeared(id: items[0].id, presentationID: presentationID)
+        try expectEqual(requestedIDs, [items[1].id, items[2].id])
+        controller.confirmWindowDisappeared(id: items[2].id, presentationID: presentationID)
+        try expectEqual(requestedIDs, [items[1].id, items[2].id, items[1].id])
         controller.dismiss()
     }
 
