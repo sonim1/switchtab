@@ -69,6 +69,7 @@ assert nodes["WebSite"]["name"] == "SwitchTab"
 assert nodes["WebSite"]["url"] == "https://switchtab.royjen.com/"
 app = nodes["SoftwareApplication"]
 assert app["operatingSystem"] == "macOS 14 or later"
+assert app["downloadUrl"] == "https://switchtab.royjen.com/download/"
 assert app["offers"] == {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
 assert "aggregateRating" not in app
 assert "review" not in app
@@ -211,7 +212,6 @@ test "$total_bytes" -le 4194304 || {
 }
 
 grep -q -- '--demo-cycle: 9s' "$style"
-grep -q '.hero .eyebrow { justify-content: center; }' "$style"
 grep -q '.demo-motion-control::after { position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: 44px; content: ""; transform: translate(-50%, -50%); }' "$style"
 if grep -qE '^\.eyebrow \{[^}]*justify-content: center' "$style"; then
   echo 'hero eyebrow centering must not affect section labels' >&2
@@ -258,7 +258,7 @@ grep -q 'font-size: 18px' "$style"
 grep -q '.demo-layer--window-switcher { width: 68%; }' "$style"
 grep -q '.demo-layer--app-switcher { width: 48%; }' "$style"
 grep -q 'prefers-reduced-motion: reduce' "$style"
-grep -q 'demo-frame--poster' "$style"
+grep -q '.demo-layer--window-switcher { opacity: 1; transform: translate(-50%, -50%); }' "$style"
 if grep -qE '\.switcher-window|\.app-strip|\.app-tile|\.app-icon--' "$style"; then
   echo 'obsolete CSS switcher styles remain on landing page' >&2
   exit 1
@@ -272,25 +272,13 @@ import sys
 page, style = map(Path, sys.argv[1:])
 html = page.read_text()
 css = style.read_text()
-desktop_css = css.split('@media', 1)[0]
 
 def declarations(selector):
-    match = re.search(rf'{re.escape(selector)}\s*(?:,[^{{}}]+)?\{{([^}}]*)\}}', css, re.DOTALL)
-    assert match, selector
-    return {
-        name.strip(): value.strip()
-        for name, value in re.findall(r'([\w-]+)\s*:\s*([^;]+);', match.group(1))
-    }
-
-def declarations_for_class(class_name):
     found = {}
-    for selector, body in re.findall(r'([^{}]+)\{([^{}]*)\}', desktop_css, re.DOTALL):
-        if class_name in selector:
-            found.update({
-                name.strip(): value.strip()
-                for name, value in re.findall(r'([\w-]+)\s*:\s*([^;]+);', body)
-            })
-    assert found, class_name
+    for group, body in re.findall(r'([^{}]+)\{([^{}]*)\}', css.split('@media', 1)[0]):
+        if selector in [item.strip() for item in group.split(',')]:
+            found.update((name, value.strip()) for name, value in re.findall(r'([\w-]+)\s*:\s*([^;]+);', body))
+    assert found, selector
     return found
 
 def animation_frames(name):
@@ -349,8 +337,8 @@ for selector, token in (
     ('.text-link', 'secondary'), ('.install-option__label', 'secondary'),
     ('.source-cta .install-note', 'secondary'),
     ('.source-command code', 'secondary'), ('.guide-link', 'body'),
-    ('.answer-card p', 'body'), ('.source-cta p', 'body'),
-    ('.section-intro', 'body'), ('.trust-row', 'meta'),
+    ('.answer-list p', 'body'), ('.source-cta p', 'body'),
+    ('.section-intro', 'body'), ('.hero-compat', 'meta'),
     ('.demo-motion-control', 'meta'), ('.demo-reel figcaption', 'meta'),
     ('.brand--footer', 'meta'), ('.footer-note', 'meta'),
     ('.eyebrow', 'eyebrow'), ('.demo-hud small', 'meta'),
@@ -380,7 +368,14 @@ assert 'monospace' in textarea['font-family']
 assert declarations('.agent-install summary:focus-visible')['outline']
 assert declarations('.agent-install textarea:focus-visible')['outline']
 
-assert 'class="trust-row trust-row--band" aria-label="Product highlights"' in html
+hero_html = html.split('<section class="hero"', 1)[1].split('</section>', 1)[0]
+assert 'href="/download/"' in hero_html and 'href="#homebrew"' in hero_html
+assert 'Apple silicon' in hero_html and 'macOS 14' in hero_html
+assert html.index('id="how-it-works"') < html.index('id="quick-answers"') < html.index('id="install"')
+install_html = html.split('id="install"', 1)[1].split('</section>', 1)[0]
+assert install_html.index('href="/download/"') < install_html.index('id="homebrew"')
+assert 'href="https://github.com/sonim1/switchtab/releases/latest"' in install_html
+assert 'dmg' in install_html.lower()
 hero = declarations('.hero')
 assert hero['display'] == 'grid'
 tracks = re.findall(r'minmax\(\s*([^,]+),\s*([^)]+)\)', hero['grid-template-columns'])
@@ -389,22 +384,53 @@ assert '--radius-lg: 24px;' in css
 assert '--radius-md: 16px;' in css
 assert not re.search(r'^\s*--(?:purple|green|amber)\s*:', css, re.MULTILINE)
 assert declarations('.demo-window')['transform'].startswith('perspective(')
-step = declarations('.step-card')
-assert 'border-top' in step and 'background' not in step and 'border-radius' not in step
-assert 'padding' in step
-assert declarations('.feature-grid')['grid-template-columns'].startswith('repeat(12,')
-for class_name, span in (('.feature-card--blue', 'span 7'), ('.feature-card--purple', 'span 5'), ('.feature-card--amber', 'span 7'), ('.feature-card--green', 'span 5')):
-    card = declarations_for_class(class_name)
-    assert card['grid-column'] == span and card['color'] == 'var(--blue)'
-assert declarations('.trust-row--band')['grid-template-columns'] == 'repeat(4, 1fr)'
-assert declarations('.hero .eyebrow')['justify-content'] == 'center'
+assert '<ol class="switch-steps"' in html
+assert declarations('.answer-list summary:focus-visible')['outline']
 mobile = re.search(r'@media\s*\(max-width:\s*930px\)\s*\{.*?\.hero\s*\{([^}]*)\}', css, re.DOTALL)
 assert mobile and 'grid-template-columns: 1fr' in mobile.group(1)
-mobile_band = re.search(r'@media\s*\(max-width:\s*640px\)\s*\{.*?\.trust-row--band\s*\{([^}]*)\}', css, re.DOTALL)
-assert mobile_band and 'grid-template-columns: repeat(2, 1fr)' in mobile_band.group(1)
 PY
 
 grep -q 'X-Content-Type-Options: nosniff' "$headers"
 grep -q 'X-Frame-Options: DENY' "$headers"
 grep -q 'Content-Security-Policy:' "$headers"
+
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import worker from './docs/_worker.js';
+
+const routes = JSON.parse(readFileSync('docs/_routes.json', 'utf8'));
+assert.deepEqual(routes, { version: 1, include: ['/download/'], exclude: [] });
+const releases = 'https://github.com/sonim1/switchtab/releases';
+const fallback = releases + '/latest';
+const source = { kind: 'release-asset', name: 'SwitchTab-2.0.1-51.dmg' };
+const pkg = { type: 'cask', token: 'switchtab', source };
+const manifest = { schemaVersion: 1, repository: 'sonim1/switchtab', version: '2.0.1', tag: 'v2.0.1', packages: [pkg] };
+const download = method => worker.fetch(new Request('https://switchtab.royjen.com/download/', { method }), {});
+let lookups = 0;
+globalThis.fetch = async url => {
+    assert.equal(url, fallback + '/download/release-manifest.json');
+    lookups++;
+    return Response.json(manifest);
+};
+for (const method of ['GET', 'HEAD']) {
+    const result = await download(method);
+    assert.equal(result.status, 302);
+    assert.equal(result.headers.get('Location'), releases + '/download/v2.0.1/' + source.name);
+}
+assert.equal((await download('POST')).status, 405);
+assert.equal(lookups, 2);
+for (const upstream of [
+    () => Response.json({ ...manifest, tag: 'v1.9.0' }),
+    () => Response.json({ ...manifest, repository: 'another/repo' }),
+    () => Response.json({ ...manifest, packages: [{ ...pkg, source: { ...source, name: '../other.dmg' } }] }),
+    () => new Response('missing', { status: 404 }),
+    () => { throw new Error('offline'); },
+]) {
+    globalThis.fetch = upstream;
+    const result = await download('GET');
+    assert.equal(result.headers.get('Location'), fallback);
+    assert.equal(result.headers.get('Cache-Control'), 'no-store');
+}
+JS
 echo 'landing contract passed'

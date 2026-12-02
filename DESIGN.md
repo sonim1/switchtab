@@ -20,10 +20,10 @@ Use the existing system sans stack and system monospace for commands. Guide toke
 
 Homepage readable type tokens: `--type-body: 1rem`, `--type-lede: 1.125rem`,
 `--type-control: .9375rem`, `--type-secondary: .875rem`,
-`--type-meta: .8125rem`, `--type-eyebrow: .75rem`. Keep existing headings.
-Body/feature/installation paragraphs use body; hero uses lede (body on mobile).
+`--type-meta: .8125rem`, `--type-eyebrow: .75rem`.
+Workflow and installation paragraphs use body. The hero uses lede on desktop and body on mobile.
 Controls use control; navigation, commands, secondary links and labels use secondary;
-captions, trust badges, footer and playback use meta. Eyebrows use eyebrow.
+captions, compatibility, footer and playback use meta. Eyebrows use eyebrow.
 Decorative miniature macOS chrome remains 9px, not user instructions.
 
 ## 4. Spacing & Layout
@@ -47,7 +47,9 @@ Use existing line/surface/radius tokens, 16px internal gaps and 24px padding.
 Textarea uses body-size monospace, 1.65 line height, full width, wrapping, a 16rem
 minimum height, and vertical resizing. It is manually selectable/copyable without
 JavaScript or clipboard permission. The prompt and README match the public text file.
-Homepage guide link is a short paragraph after Quick Answers, visible on mobile.
+The hero places the free download, Apple silicon and macOS 14 requirements together.
+The guide link sits beside the installation FAQ. The final installation section
+offers the direct DMG, the official GitHub release and the Homebrew command.
 
 The demo OS chrome follows macOS menu-bar anatomy: Apple silhouette, bold active
 app name, app menus on the left; battery, Wi-Fi, Spotlight, Control Center and
@@ -86,9 +88,9 @@ app panel 16–18 in / 49–51 out; window instructions 46–48 in / 73–75 out
 backtick press 48–53; window panel 50–52 in / 76–78 out; release instructions
 73–75 in / 94–96 out; Command releases 76–78. Selected window and menu label
 transition 76–79 in / 95–98 out, with a 1.44s settled result hold, so the loop
-boundary matches the initial poster.
-Pause freezes the full timeline including key highlights; reduced motion removes
-all demo animation and keeps the existing static Notes poster and text alternative.
+boundary returns to Notes. Playback starts five seconds into the loop with the
+window chooser visible. Pause freezes the full timeline and its key highlights.
+Reduced motion shows the static window chooser and caption.
 
 Mechanism reference: [beui action-swap source](https://beui.dev/r/action-swap/raw):
 paired opacity/scale entry-exit and reduced-motion bypass, adapted to the existing
