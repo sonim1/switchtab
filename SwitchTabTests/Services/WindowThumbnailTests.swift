@@ -273,6 +273,7 @@ enum WindowThumbnailTests {
         queue.enqueue(makeWindow(1), priority: .selected)
         queue.enqueue(makeWindow(3), priority: .visible)
         queue.enqueue(makeWindow(4), priority: .selected)
+        queue.enqueue(makeWindow(1), priority: .visible)
 
         let batch = queue.dequeueBatch()
         try expectEqual(batch.map(\.windowIdentifier), [4, 1, 3])

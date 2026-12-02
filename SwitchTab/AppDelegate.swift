@@ -215,6 +215,15 @@ final class ShortcutRecordingHotkeyLifecycle {
 struct WindowSwitchingHotkeyController {
     let hotkeyService: HotkeyService
 
+    func triggerShortcut(reverse: Bool) -> ShortcutSetting? {
+        let bindings = hotkeyService.registeredSettings(for: .currentAppWindowSwitching)
+        guard reverse, bindings.count == 2 else { return bindings.first }
+        // Each direction can fall back independently. The overlay expects the
+        // forward form of the binding whose modifiers started this session.
+        let reverseBinding = bindings[1]
+        return reverseBinding.reverseVariant(id: reverseBinding.id)
+    }
+
     func register(
         setting windowSetting: ShortcutSetting,
         configurations: [SwitcherShortcutConfiguration],
@@ -398,6 +407,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let overlayController = SwitcherOverlayController(thumbnailStore: thumbnailStore)
         overlayController.onDismiss = { [weak self] in
             self?.cancelThumbnailLoadingIfNeeded(preservingCachedThumbnails: true)
+            self?.applicationWindowCountLoader.cancel()
             self?.windowCloseService.cancelAll()
             // Resuming is scoped to one held-modifier session.
             self?.modeSwitchMemory.reset()
@@ -435,6 +445,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         switchingFeedbackController.dismiss()
         cancelSwitchingPractice()
         applicationForegroundCorrection.cancel()
+        applicationWindowCountLoader.cancel()
         cancelThumbnailLoadingIfNeeded(preservingCachedThumbnails: false)
         thumbnailMemoryPressureSource?.cancel()
         thumbnailMemoryPressureSource = nil
@@ -670,6 +681,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
 
+        applicationWindowCountLoader.cancel()
         let snapshot = SwitcherPresentationSnapshot(
             elements: windows,
             reverse: reverse
@@ -695,7 +707,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 freshIndex: snapshot.selectedIndex,
                 retainingSession: retainingSession
             ),
-            triggerShortcut: windowTriggerShortcut(),
+            triggerShortcut: windowTriggerShortcut(reverse: reverse && !retainingSession),
             alternateModeKeyCode: alternateModeKeyCode(activeMode: .currentAppWindowSwitching),
             retainingSession: retainingSession,
             onClose: { [weak self, weak overlayController] item, presentationID in
@@ -758,7 +770,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
 
-        cancelThumbnailLoadingIfNeeded(preservingCachedThumbnails: true)
         let recentlyOrderedApplications = applicationRecencyStore.order(
             applicationProvider.runningApplications()
         ) { application in
@@ -780,6 +791,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
 
+        cancelThumbnailLoadingIfNeeded(preservingCachedThumbnails: true)
         let snapshot = SwitcherPresentationSnapshot(
             elements: applications,
             reverse: reverse
@@ -1310,8 +1322,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         return windowShortcut.displayText
     }
 
-    private func windowTriggerShortcut() -> ShortcutSetting {
-        hotkeyService.registeredSetting(for: .currentAppWindowSwitching)
+    private func windowTriggerShortcut(reverse: Bool) -> ShortcutSetting {
+        WindowSwitchingHotkeyController(hotkeyService: hotkeyService).triggerShortcut(reverse: reverse)
             ?? configuredShortcut(for: .currentAppWindowSwitching)
     }
 
@@ -1616,20 +1628,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
 }
 
-enum ApplicationSwitcherWindowCountPolicy {
-    static func addingCounts(
-        to applications: [ApplicationItem],
-        windowCount: (ApplicationItem) -> Int?
-    ) -> [ApplicationItem] {
-        applications.map { application in
-            application.withWindowCount(windowCount(application))
-        }
-    }
-}
-
 final class ApplicationWindowCountLoader: @unchecked Sendable {
-    typealias LoadCounts = @Sendable ([ApplicationItem]) -> [ApplicationItem]
-
     private struct Request: Sendable {
         let generation: UInt64
         let applications: [ApplicationItem]
@@ -1637,7 +1636,7 @@ final class ApplicationWindowCountLoader: @unchecked Sendable {
     }
 
     private let queue: DispatchQueue
-    private let loadCounts: LoadCounts
+    private let windowCount: @Sendable (ApplicationItem) -> Int?
     private let lock = NSLock()
     private var generation: UInt64 = 0
     private var pendingRequest: Request?
@@ -1648,19 +1647,12 @@ final class ApplicationWindowCountLoader: @unchecked Sendable {
             label: "com.royjen.switchtab.application-window-counts",
             qos: .userInitiated
         ),
-        loadCounts: @escaping LoadCounts = { applications in
-            let windowProvider = AccessibilityWindowProvider()
-            return ApplicationSwitcherWindowCountPolicy.addingCounts(
-                to: applications
-            ) { application in
-                windowProvider.applicationWindowCount(
-                    ownerProcessIdentifier: application.processIdentifier
-                )
-            }
+        windowCount: @escaping @Sendable (ApplicationItem) -> Int? = { application in
+            AXWindowSnapshotProvider().windowCount(ownerProcessIdentifier: application.processIdentifier)
         }
     ) {
         self.queue = queue
-        self.loadCounts = loadCounts
+        self.windowCount = windowCount
     }
 
     func load(
@@ -1689,6 +1681,17 @@ final class ApplicationWindowCountLoader: @unchecked Sendable {
         }
     }
 
+    func cancel() {
+        lock.withLock {
+            generation &+= 1
+            pendingRequest = nil
+        }
+    }
+
+    private func isCurrent(_ request: Request) -> Bool {
+        lock.withLock { request.generation == generation }
+    }
+
     private func processPendingRequests() {
         while true {
             let request: Request
@@ -1704,12 +1707,14 @@ final class ApplicationWindowCountLoader: @unchecked Sendable {
             lock.unlock()
 
             let performanceInterval = SwitcherPerformanceTrace.beginApplicationWindowCounts()
-            let countedApplications = loadCounts(request.applications)
+            var countedApplications: [ApplicationItem] = []
+            countedApplications.reserveCapacity(request.applications.count)
+            for application in request.applications {
+                guard isCurrent(request) else { break }
+                countedApplications.append(application.withWindowCount(windowCount(application)))
+            }
 
-            lock.lock()
-            let isNewest = request.generation == generation
-            lock.unlock()
-
+            let isNewest = isCurrent(request)
             SwitcherPerformanceTrace.endApplicationWindowCounts(
                 performanceInterval,
                 superseded: !isNewest

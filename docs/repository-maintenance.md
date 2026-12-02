@@ -41,9 +41,8 @@ scan.
   `ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a`:
   https://github.com/sparkle-project/Sparkle/releases/tag/2.9.6
 - `package-lock.json` locks the repository release tooling to Wrangler 4.122.0
-  and overrides its transitive `sharp` and `undici` dependencies to patched
-  0.35.4 and 7.29.1, respectively; install it
-  with `npm ci --ignore-scripts`.
+  with patched transitive dependencies `sharp` 0.35.5, `undici` 7.30.1, and
+  `ws` 8.23.0. Install them with `npm ci --ignore-scripts`.
 - `.github/workflows/release.yml` installs Node 24.18.0 with a full-SHA-pinned
   `actions/setup-node` action before installing the release tooling.
 - `scripts/generate-appcast.sh`, `scripts/setup-update-hosting.sh`,

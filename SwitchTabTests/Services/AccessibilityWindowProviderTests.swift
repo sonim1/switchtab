@@ -645,6 +645,35 @@ enum AccessibilityWindowProviderTests {
     }
 }
 
+final class WindowPreviewMatchingTests: XCTestCase {
+    func testFallbackOnlyUsesUnassignedOnscreenWindows() throws {
+        let owner = 23_000
+        let attributes: [AXWindowAttributeSnapshot] = [
+            .init(role: "AXWindow", subrole: "AXStandardWindow", title: "Document", isMinimized: false),
+            .init(role: "AXWindow", subrole: "AXStandardWindow", title: "Document", isMinimized: true),
+            .init(role: "AXWindow", subrole: "AXUnknown", title: "Document", isMinimized: false),
+            .init(role: "AXWindow", subrole: "AXStandardWindow", title: "Document", isMinimized: false)
+        ]
+        let elements = attributes.indices.map { AXUIElementCreateApplication(pid_t(owner + $0)) }
+        defer { AXWindowElementRegistry.shared.removeAll(ownerProcessIdentifier: owner) }
+        let provider = AXWindowSnapshotProvider(
+            windowNumberResolver: FixedAXWindowNumberResolver(
+                elements: [elements[0], elements[2]], identifiers: [101, 103]
+            ),
+            attributeReader: BatchedAXWindowAttributeReader(
+                windowElements: elements, individualAttributes: attributes, batchedResults: attributes
+            ),
+            visibleWindows: { _ in
+                [101, 103, 104].map { CGWindowInfoSnapshot(identifier: $0, title: "Document") }
+            }
+        )
+        let snapshots = try XCTUnwrap(provider.windows(
+            ownerProcessIdentifier: owner, ownerName: "Fixture", includeScreenCaptureIdentifiers: true
+        ))
+        XCTAssertEqual(snapshots.map(\.screenCaptureIdentifier), [101, nil, 104])
+    }
+}
+
 final class MinimizedWindowDiscoveryTests: XCTestCase {
     func testSnapshotsIncludeMinimizedDialogWindowsWithStableIdentity() {
         let attributes = windowAttributes

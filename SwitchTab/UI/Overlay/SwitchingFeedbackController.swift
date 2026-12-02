@@ -16,7 +16,7 @@ final class SwitchingFeedbackController {
     private(set) var notice: Notice?
     private(set) var generation = 0
     private var dismissalTask: Task<Void, Never>?
-    private let announce: (String) -> Void
+    private let announce: @MainActor (String) -> Void
     let label = NSTextField(wrappingLabelWithString: "")
     lazy var panel: NSPanel = {
         let panel = SwitchingFeedbackPanel(
@@ -57,7 +57,7 @@ final class SwitchingFeedbackController {
         return panel
     }()
 
-    init(announce: @escaping (String) -> Void = { message in
+    init(announce: @escaping @MainActor (String) -> Void = { message in
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: message,
             .priority: NSAccessibilityPriorityLevel.medium.rawValue

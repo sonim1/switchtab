@@ -68,7 +68,8 @@ enum SwitcherOverlayTriggerPolicy {
     static func command(
         keyCode: UInt16,
         modifiers: SwitcherShortcutModifiers,
-        triggerShortcut: ShortcutSetting?
+        triggerShortcut: ShortcutSetting?,
+        triggerReleaseModifiers: SwitcherShortcutModifiers?
     ) -> SwitcherCommand? {
         guard let triggerShortcut,
               triggerShortcut.isUsable,
@@ -78,20 +79,15 @@ enum SwitcherOverlayTriggerPolicy {
             return nil
         }
 
-        let forwardModifiers = SwitcherShortcutModifiers(
-            modifiers: triggerShortcut.modifiers
-        )
+        let configuredModifiers = SwitcherShortcutModifiers(modifiers: triggerShortcut.modifiers)
+        // A handoff changes the cycling key while the original session modifiers stay held.
+        let forwardModifiers = triggerReleaseModifiers?.union(configuredModifiers.intersection(.shift))
+            ?? configuredModifiers
         if modifiers == forwardModifiers {
             return .moveDown
         }
 
-        let reverseShortcut = triggerShortcut.reverseVariant(
-            id: "\(triggerShortcut.id)-overlay-reverse"
-        )
-        let reverseModifiers = SwitcherShortcutModifiers(
-            modifiers: reverseShortcut.modifiers
-        )
-        return modifiers == reverseModifiers ? .moveUp : nil
+        return modifiers == forwardModifiers.symmetricDifference(.shift) ? .moveUp : nil
     }
 }
 
@@ -141,7 +137,8 @@ enum SwitcherOverlayEventTapPolicy {
             if let triggerCommand = SwitcherOverlayTriggerPolicy.command(
                 keyCode: keyCode,
                 modifiers: modifiers,
-                triggerShortcut: triggerShortcut
+                triggerShortcut: triggerShortcut,
+                triggerReleaseModifiers: triggerReleaseModifiers
             ) {
                 return .consume(triggerCommand)
             }

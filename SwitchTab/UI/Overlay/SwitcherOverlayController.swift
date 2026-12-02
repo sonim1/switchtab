@@ -258,7 +258,10 @@ final class SwitcherOverlayController {
             presentationPointerLocation = NSEvent.mouseLocation
             presentationModel.advanceScrollToken()
             updatePresentationLayout(session: session, panel: panel)
-            requestSelectedAccessibilityFocusIfSelectionChanged(from: selectedItemID)
+            if session.selectedItem?.id != selectedItemID {
+                requestSelectedAccessibilityFocus()
+                requestSelectedThumbnail()
+            }
         case .cancelled:
             apply(.cancelled)
         case .none, .confirmed, .closeRequested, .quitRequested, .modeSwitchRequested:
@@ -545,7 +548,8 @@ final class SwitcherOverlayController {
             if let triggerCommand = SwitcherOverlayTriggerPolicy.command(
                 keyCode: event.keyCode,
                 modifiers: event.shortcutModifiers,
-                triggerShortcut: triggerShortcut
+                triggerShortcut: triggerShortcut,
+                triggerReleaseModifiers: triggerReleaseModifiers
             ) {
                 _ = handle(triggerCommand)
                 return true

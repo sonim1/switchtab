@@ -23,7 +23,7 @@ public struct SwitcherOverlayLayoutMetrics: Equatable {
     public let selectionContainerSize: CGSize
     public let selectionCornerRadius: CGFloat
     public let captionHeight: CGFloat
-    public let captionMaxWidth: CGFloat
+    public fileprivate(set) var captionMaxWidth: CGFloat
     public let headerIconSize: CGSize
     public let titleFontSize: CGFloat
     public let symbolFontSize: CGFloat
@@ -198,20 +198,14 @@ public enum SwitcherOverlayLayoutPolicy {
         mode: SwitcherMode = .currentAppWindowSwitching,
         scale: OverlaySizeScale = .default
     ) -> SwitcherOverlayPresentationLayout {
-        let metrics = SwitcherOverlayLayoutMetrics.metrics(for: scale, mode: mode)
-        guard itemCount > 2 else {
-            let columnCount = itemCount == 2 ? 2 : 1
-            return SwitcherOverlayPresentationLayout(
-                size: smallItemLayoutSize(columnCount: columnCount, screenSize: screenSize, metrics: metrics),
-                gridColumnCount: columnCount,
-                requiresSelectionScrolling: false,
-                metrics: metrics
-            )
-        }
-
+        var metrics = SwitcherOverlayLayoutMetrics.metrics(for: scale, mode: mode)
         let gridLayout = iconGridLayout(itemCount: itemCount, screenSize: screenSize, metrics: metrics)
+        let size = presentationSize(gridLayout: gridLayout, screenSize: screenSize, metrics: metrics)
+        if gridLayout.columnCount == 1 {
+            metrics.captionMaxWidth = min(metrics.captionMaxWidth, size.width - metrics.panelHorizontalPadding * 2)
+        }
         return SwitcherOverlayPresentationLayout(
-            size: presentationSize(gridLayout: gridLayout, screenSize: screenSize, metrics: metrics),
+            size: size,
             gridColumnCount: gridLayout.columnCount,
             requiresSelectionScrolling: gridLayout.logicalRowCount > gridLayout.visibleRowCount,
             metrics: metrics
@@ -224,9 +218,10 @@ public enum SwitcherOverlayLayoutPolicy {
         metrics: SwitcherOverlayLayoutMetrics
     ) -> CGSize {
         let availableWidth = max(180, screenSize.width - screenHorizontalMargin)
-        let contentWidth = iconGridContentWidth(columnCount: gridLayout.columnCount, metrics: metrics)
+        let gridWidth = iconGridContentWidth(columnCount: gridLayout.columnCount, metrics: metrics)
+        let captionWidth = gridLayout.columnCount == 1 ? metrics.captionMaxWidth + metrics.panelHorizontalPadding * 2 : 0
         let contentHeight = iconGridContentHeight(rowCount: gridLayout.visibleRowCount, metrics: metrics)
-        let width = min(contentWidth, availableWidth)
+        let width = min(max(gridWidth, captionWidth), availableWidth)
         let height = min(contentHeight, availableScreenHeight(screenSize: screenSize))
 
         return CGSize(width: width.rounded(.up), height: height.rounded(.up))
@@ -239,10 +234,6 @@ public enum SwitcherOverlayLayoutPolicy {
     ) -> SwitcherIconGridLayout {
         guard itemCount > 1 else {
             return SwitcherIconGridLayout(columnCount: 1, visibleRowCount: 1, logicalRowCount: 1)
-        }
-
-        if itemCount == 2 {
-            return SwitcherIconGridLayout(columnCount: 2, visibleRowCount: 1, logicalRowCount: 1)
         }
 
         let availableWidth = max(iconGridContentWidth(columnCount: 1, metrics: metrics), screenSize.width - screenHorizontalMargin)
@@ -308,25 +299,6 @@ public enum SwitcherOverlayLayoutPolicy {
 
     private static func availableScreenHeight(screenSize: CGSize) -> CGFloat {
         max(1, screenSize.height - screenVerticalMargin)
-    }
-
-    private static func smallItemLayoutSize(
-        columnCount: Int,
-        screenSize: CGSize,
-        metrics: SwitcherOverlayLayoutMetrics
-    ) -> CGSize {
-        let availableWidth = max(180, screenSize.width - screenHorizontalMargin)
-        let gridWidth = iconGridContentWidth(columnCount: columnCount, metrics: metrics)
-        let captionSafeWidth = metrics.captionMaxWidth + metrics.panelHorizontalPadding * 2
-        let desiredWidth = columnCount == 1 && metrics.captionHeight > 0
-            ? max(gridWidth, captionSafeWidth)
-            : gridWidth
-        let width = min(desiredWidth, availableWidth)
-        let height = min(
-            iconGridContentHeight(rowCount: 1, metrics: metrics),
-            availableScreenHeight(screenSize: screenSize)
-        )
-        return CGSize(width: width.rounded(.up), height: height.rounded(.up))
     }
 
     private static func ceilDivision(_ numerator: Int, by denominator: Int) -> Int {

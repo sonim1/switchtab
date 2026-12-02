@@ -318,11 +318,9 @@ struct WindowThumbnailRequestQueue: Sendable {
     }
 
     mutating func enqueue(_ window: WindowItem, priority: WindowThumbnailRequestPriority) {
-        let wasSelected = remove(windowID: window.id, from: &selected)
-        let wasVisible = remove(windowID: window.id, from: &visible)
-
         switch priority {
         case .selected:
+            remove(windowID: window.id)
             if count >= maximumCount {
                 if !visible.isEmpty {
                     visible.removeFirst()
@@ -332,14 +330,13 @@ struct WindowThumbnailRequestQueue: Sendable {
             }
             selected.insert(window, at: 0)
         case .visible:
-            if wasSelected {
-                selected.insert(window, at: 0)
-                return
+            if let index = selected.firstIndex(where: { $0.id == window.id }) {
+                selected[index] = window
+            } else if let index = visible.firstIndex(where: { $0.id == window.id }) {
+                visible[index] = window
+            } else if count < maximumCount {
+                visible.append(window)
             }
-            guard wasVisible || count < maximumCount else {
-                return
-            }
-            visible.append(window)
         }
     }
 
@@ -362,21 +359,13 @@ struct WindowThumbnailRequestQueue: Sendable {
     }
 
     mutating func remove(windowID: String) {
-        _ = remove(windowID: windowID, from: &selected)
-        _ = remove(windowID: windowID, from: &visible)
+        selected.removeAll { $0.id == windowID }
+        visible.removeAll { $0.id == windowID }
     }
 
     mutating func remove(ownerProcessIdentifier: Int) {
         selected.removeAll { $0.ownerProcessIdentifier == ownerProcessIdentifier }
         visible.removeAll { $0.ownerProcessIdentifier == ownerProcessIdentifier }
-    }
-
-    private func remove(windowID: String, from windows: inout [WindowItem]) -> Bool {
-        guard let index = windows.firstIndex(where: { $0.id == windowID }) else {
-            return false
-        }
-        windows.remove(at: index)
-        return true
     }
 }
 

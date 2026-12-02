@@ -417,18 +417,20 @@ private final class SystemAXWindowAttributeReader: AXWindowAttributeReading {
 public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProviding {
     private let windowNumberResolver: any AXWindowNumberResolving
     private let attributeReader: any AXWindowAttributeReading
+    private let visibleWindows: (Int) -> [CGWindowInfoSnapshot]
 
-    public init(windowNumberResolver: any AXWindowNumberResolving = PrivateAXWindowNumberResolver()) {
-        self.windowNumberResolver = windowNumberResolver
-        self.attributeReader = SystemAXWindowAttributeReader()
+    public convenience init(windowNumberResolver: any AXWindowNumberResolving = PrivateAXWindowNumberResolver()) {
+        self.init(windowNumberResolver: windowNumberResolver, attributeReader: SystemAXWindowAttributeReader())
     }
 
     init(
         windowNumberResolver: any AXWindowNumberResolving,
-        attributeReader: any AXWindowAttributeReading
+        attributeReader: any AXWindowAttributeReading,
+        visibleWindows: @escaping (Int) -> [CGWindowInfoSnapshot] = CGWindowInfoProvider.visibleWindows
     ) {
         self.windowNumberResolver = windowNumberResolver
         self.attributeReader = attributeReader
+        self.visibleWindows = visibleWindows
     }
 
     public func windowCount(ownerProcessIdentifier: Int) -> Int? {
@@ -503,8 +505,11 @@ public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProvidin
         // the resolver could not produce.
         var screenCaptureWindowIndex: ScreenCaptureWindowIndex?
         if includeScreenCaptureIdentifiers,
-           mappings.contains(where: { $0.screenCaptureIdentifier == nil }) {
-            let screenCaptureWindows = CGWindowInfoProvider.visibleWindows(ownerProcessIdentifier: ownerProcessIdentifier)
+           mappings.contains(where: { $0.screenCaptureIdentifier == nil && !attributes[$0.originalIndex].isMinimized }) {
+            let resolvedIdentifiers = Set(candidates.compactMap(\.windowNumber))
+            let screenCaptureWindows = visibleWindows(ownerProcessIdentifier).filter {
+                !resolvedIdentifiers.contains($0.identifier)
+            }
             if !screenCaptureWindows.isEmpty {
                 screenCaptureWindowIndex = ScreenCaptureWindowIndex(screenCaptureWindows)
             }
@@ -551,7 +556,7 @@ public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProvidin
             ownerName: ownerName,
             title: title,
             screenCaptureIdentifier: resolvedScreenCaptureIdentifier
-                ?? screenCaptureWindowIndex?.nextIdentifier(titled: title),
+                ?? (isMinimized ? nil : screenCaptureWindowIndex?.nextIdentifier(titled: title)),
             isMinimized: isMinimized,
             availability: isMinimized ? .minimized : .available,
             isFocused: isFocused
@@ -583,7 +588,7 @@ public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProvidin
 
 }
 
-private struct CGWindowInfoSnapshot {
+struct CGWindowInfoSnapshot {
     let identifier: UInt32
     let title: String
 }

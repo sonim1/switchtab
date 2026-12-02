@@ -121,11 +121,10 @@ public final class NSApplicationActivationPolicyApplier: ApplicationActivationPo
 }
 
 @MainActor
-public final class SettingsWindowController {
+public final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let window: NSPanel
     private let activationCoordinator: AuxiliaryWindowActivationPolicyCoordinator
     private let recordingCoordinator: ShortcutRecordingCoordinator
-    private let windowDelegate: WindowCloseDelegate
 
     public init(
         activationCoordinator: AuxiliaryWindowActivationPolicyCoordinator,
@@ -160,16 +159,20 @@ public final class SettingsWindowController {
             contentSize: SettingsWindowSizingPolicy.contentSize,
             contentViewController: hostingController
         )
-        let windowDelegate = WindowCloseDelegate {
-            recordingCoordinator.cancel()
-            activationCoordinator.settingsWindowDidClose()
-        }
-        window.delegate = windowDelegate
-
         self.window = window
         self.activationCoordinator = activationCoordinator
         self.recordingCoordinator = recordingCoordinator
-        self.windowDelegate = windowDelegate
+        super.init()
+        window.delegate = self
+    }
+
+    public func windowDidResignKey(_ notification: Notification) {
+        recordingCoordinator.cancel()
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        recordingCoordinator.cancel()
+        activationCoordinator.settingsWindowDidClose()
     }
 
     public func show() {

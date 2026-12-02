@@ -17,6 +17,7 @@ enum SwitcherOverlayPresentationPolicyTests {
         try testEventTapOwnerDispatchesCommandReleaseWithoutConsumingModifierEvent()
         try testControllerSuppliesTriggerReleaseModifiersToEventTapOwner()
         try testConfiguredApplicationTriggerCyclesBeforeGenericConfirmHandling()
+        try testHandedOffTriggerCyclesWithOriginalModifiersBeforeQuitHandling()
         try testEventTapProducesOneDecisionForEachKeyDownIncludingAutorepeat()
         try testDisabledEventTapRequestsReenableWithoutDispatchingACommand()
         try testEventTapOwnerLifecycleAndExactOnceDispatch()
@@ -324,6 +325,52 @@ enum SwitcherOverlayPresentationPolicyTests {
         try expectEqual(confirmedIDs, ["window-0"])
     }
 
+    static func testHandedOffTriggerCyclesWithOriginalModifiersBeforeQuitHandling() throws {
+        let backend = RecordingSwitcherOverlayEventTapBackend()
+        let controller = SwitcherOverlayController(
+            thumbnailStore: WindowThumbnailStore(),
+            eventTapBackend: backend
+        )
+        let items = closeTestItems(count: 3)
+        let applicationTrigger = ShortcutSetting(
+            id: "application-switching",
+            mode: .applicationSwitching,
+            keyEquivalent: "Q",
+            modifiers: ["option"],
+            isUsable: true
+        )
+        var quitRequests = 0
+        var confirmedID: String?
+        controller.present(
+            mode: .currentAppWindowSwitching,
+            items: items,
+            triggerShortcut: .defaultCurrentAppWindowSwitching,
+            alternateModeKeyCode: 12,
+            onModeSwitch: { _ in
+                controller.present(
+                    mode: .applicationSwitching,
+                    items: items,
+                    triggerShortcut: applicationTrigger,
+                    alternateModeKeyCode: 50,
+                    retainingSession: true,
+                    onQuit: { _, _ in quitRequests += 1 },
+                    onConfirm: { item, _ in confirmedID = item.id }
+                )
+            }
+        )
+        defer { controller.dismiss() }
+        let connection = try XCTUnwrap(backend.connections.first)
+        XCTAssertTrue(connection.emit(keyCode: 12, modifiers: .command))
+        XCTAssertEqual(controller.activeMode, .applicationSwitching)
+        XCTAssertTrue(connection.emit(keyCode: 12, modifiers: .command))
+        XCTAssertEqual(controller.selectedItem?.id, items[1].id)
+        XCTAssertTrue(connection.emit(keyCode: 12, modifiers: [.command, .shift]))
+        XCTAssertEqual(controller.selectedItem?.id, items[0].id)
+        XCTAssertEqual(quitRequests, 0)
+        XCTAssertFalse(connection.emit(eventType: .flagsChanged, keyCode: 0))
+        XCTAssertEqual(confirmedID, items[0].id)
+    }
+
     static func testEventTapProducesOneDecisionForEachKeyDownIncludingAutorepeat() throws {
         let decisions = [false, true, true].map { isAutorepeat in
             SwitcherOverlayEventTapPolicy.decision(
@@ -496,7 +543,7 @@ enum SwitcherOverlayPresentationPolicyTests {
         let items = closeTestItems(count: 3)
         var requestedIDs: [String] = []
 
-        controller.present(
+        let presentationID = try XCTUnwrap(controller.present(
             mode: .currentAppWindowSwitching,
             items: items,
             selectedIndex: 1,
@@ -506,10 +553,13 @@ enum SwitcherOverlayPresentationPolicyTests {
                 }
                 requestedIDs.append(item.id)
             }
-        )
+        ))
         _ = controller.handle(.moveDown)
-
         try expectEqual(requestedIDs, [items[1].id, items[2].id])
+        controller.confirmWindowDisappeared(id: items[0].id, presentationID: presentationID)
+        try expectEqual(requestedIDs, [items[1].id, items[2].id])
+        controller.confirmWindowDisappeared(id: items[2].id, presentationID: presentationID)
+        try expectEqual(requestedIDs, [items[1].id, items[2].id, items[1].id])
         controller.dismiss()
     }
 

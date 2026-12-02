@@ -67,6 +67,28 @@ final class SettingsWindowLifecycleTests: XCTestCase {
         withExtendedLifetime(controller) {}
     }
 
+    func testResigningKeyStopsRecordingWhileSettingsStaysOpen() throws {
+        _ = NSApplication.shared
+        let previousWindows = Set(NSApp.windows.map(ObjectIdentifier.init))
+        let coordinator = ShortcutRecordingCoordinator()
+        let controller = SettingsWindowController(
+            activationCoordinator: SettingsActivationPolicyCoordinator(policyApplier: FakeActivationPolicyApplier()),
+            recordingCoordinator: coordinator
+        )
+        let window = try XCTUnwrap(NSApp.windows.first { !previousWindows.contains(ObjectIdentifier($0)) })
+        controller.show()
+        defer { window.close() }
+        var stops = 0
+        coordinator.begin(mode: .applicationSwitching) { stops += 1 }
+
+        window.resignKey()
+
+        XCTAssertTrue(window.isVisible)
+        XCTAssertEqual(stops, 1)
+        XCTAssertNil(coordinator.activeMode)
+        withExtendedLifetime(controller) {}
+    }
+
     func testHidingSettingsForPracticeStopsRecording() {
         _ = NSApplication.shared
         let coordinator = ShortcutRecordingCoordinator()
