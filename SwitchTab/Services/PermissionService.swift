@@ -5,10 +5,7 @@ public struct PermissionService: Sendable {
     public init() {}
 
     public func currentState() -> PermissionState {
-        PermissionState(
-            accessibility: currentAccessibilityState(),
-            screenRecording: currentScreenRecordingState()
-        )
+        currentState(accessibility: currentAccessibilityState())
     }
 
     public func currentState(accessibility: PermissionGrantState) -> PermissionState {

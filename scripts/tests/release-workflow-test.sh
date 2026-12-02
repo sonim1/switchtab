@@ -60,6 +60,7 @@ def validate_publication_and_notification(release, notify)
   assert(publish["run"] == 'scripts/publish-release.sh "$RELEASE_TAG"', "Publish release command must be exact")
   assert(publish["env"] == {
     "GH_TOKEN" => "${{ github.token }}",
+    "SPARKLE_PUBLIC_ED_KEY" => "${{ vars.SPARKLE_PUBLIC_ED_KEY }}",
     "CLOUDFLARE_ACCOUNT_ID" => "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
     "R2_ACCESS_KEY_ID" => "${{ secrets.R2_ACCESS_KEY_ID }}",
     "R2_SECRET_ACCESS_KEY" => "${{ secrets.R2_SECRET_ACCESS_KEY }}",
@@ -383,6 +384,7 @@ assert(publish.fetch("run") == "scripts/publish-release.sh \"$RELEASE_TAG\"", "r
 publish_env = publish.fetch("env")
 expected_publish_env = {
   "GH_TOKEN" => "${{ github.token }}",
+  "SPARKLE_PUBLIC_ED_KEY" => "${{ vars.SPARKLE_PUBLIC_ED_KEY }}",
   "CLOUDFLARE_ACCOUNT_ID" => "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
   "R2_ACCESS_KEY_ID" => "${{ secrets.R2_ACCESS_KEY_ID }}",
   "R2_SECRET_ACCESS_KEY" => "${{ secrets.R2_SECRET_ACCESS_KEY }}",

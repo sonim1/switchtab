@@ -108,6 +108,7 @@ require_command "curl" "$CURL_BIN"
 require_command "shasum" "$SHASUM_BIN"
 require_command "xmllint" "$XMLLINT_BIN"
 require_command "cmp" "$CMP_BIN"
+require_command "Node.js" node
 require_file "appcast" "$APPCAST_PATH"
 
 if [[ ! "$R2_BUCKET_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
@@ -126,6 +127,10 @@ if [[ -z "$R2_SECRET_ACCESS_KEY_VALUE" || "$R2_SECRET_ACCESS_KEY_VALUE" =~ [[:cn
     fail "R2_SECRET_ACCESS_KEY is required and must not contain control characters" 64
 fi
 
+TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/switchtab-publish-update.XXXXXX")"
+cp "$APPCAST_PATH" "$TEMP_DIR/appcast.xml"
+APPCAST_PATH="$TEMP_DIR/appcast.xml"
+
 curl_config_escape() {
     local value="$1"
 
@@ -141,7 +146,7 @@ R2_ORIGIN_PREFIX="https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com/$R2_BU
 
 validate_xml() {
     local path="$1"
-    run_external "XML validation" "$XMLLINT_BIN" --noout "$path"
+    run_external "XML validation" "$XMLLINT_BIN" --nonet --noout "$path"
 }
 
 xml_value() {
@@ -149,7 +154,7 @@ xml_value() {
     local expression="$2"
     local value result
 
-    if value="$("$XMLLINT_BIN" --xpath "$expression" "$path")"; then
+    if value="$("$XMLLINT_BIN" --nonet --xpath "$expression" "$path")"; then
         printf '%s' "$value"
         return 0
     else
@@ -352,13 +357,7 @@ if [[ "$LOCAL_DMG_HASH" != "$EXPECTED_DMG_HASH" ]]; then
     fail "Local DMG checksum mismatch: $DMG_PATH"
 fi
 
-if TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/switchtab-publish-update.XXXXXX")"; then
-    :
-else
-    temp_status=$?
-    echo "Unable to create temporary publish directory" >&2
-    exit "$temp_status"
-fi
+node "$SCRIPT_DIR/verify-appcast.mjs" "$APPCAST_PATH"
 PUBLIC_CACHE_TOKEN="${TEMP_DIR##*.}"
 if [[ ! "$PUBLIC_CACHE_TOKEN" =~ ^[A-Za-z0-9]+$ ]]; then
     fail "Unable to create a safe public cache-bypass token"

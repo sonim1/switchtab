@@ -160,6 +160,10 @@ The draft is created or reused first, exact assets are staged, R2 and the
 appcast are published, and the GitHub draft is made public last. Generated
 ignored artifacts do not change source provenance.
 
+Both publishers verify the staged XML against `SPARKLE_PUBLIC_ED_KEY` with
+Node.js before making remote changes. R2 receives a snapshot of that verified
+feed and the public HTTPS response must match it byte for byte.
+
 Versioned DMG and checksum objects are immutable. The mutable appcast is
 uploaded only when its numeric Sparkle build version is newer than the
 authoritative R2 feed, and an R2 ETag precondition prevents an older run from

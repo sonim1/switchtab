@@ -98,10 +98,11 @@ private key and App ID only. The current automatic mode has no required
 reviewer rule: merging a release-relevant PR into `main` is the production
 release authorization point.
 
-The secret-free `verify` job does not use the protected Environment. Workflow
-YAML injects Apple, Sparkle, and R2 secrets only into `release` steps, and the
-App private key only into main-branch tagging and Homebrew notification.
-Both jobs use a separate Environment from signing and publishing.
+The secret-free `verify` job does not use a protected Environment. Workflow
+YAML injects Apple, Sparkle, and R2 secrets only into `release` steps. The
+App private key is used only for main-branch tagging and Homebrew notification.
+Each Environment makes all its secrets available to jobs that reference it.
+Separate Environments isolate signing credentials from both App-token jobs.
 
 Both Environments use selected deployment policies for the `main` branch and
 `v*` tags. This preserves main-ref recovery dispatch while rejecting feature
@@ -122,15 +123,17 @@ Homebrew notification is opt-in. The `notify` job runs only when the repository
 variable `ENABLE_HOMEBREW_NOTIFY` is exactly `true`. Leave it unset or set it to
 `false` to publish GitHub, Sparkle, and R2 without touching the tap.
 
-When enabled, store `TAP_GITHUB_APP_PRIVATE_KEY` and `TAP_GITHUB_APP_ID` in the
-`release` Environment. The GitHub App must be installed on
+Automatic tagging requires `TAP_GITHUB_APP_PRIVATE_KEY` and `TAP_GITHUB_APP_ID`
+in the `release` Environment even when notification is disabled. For Homebrew
+notification, the GitHub App must be installed on
 `sonim1/homebrew-tap` with the minimum union of permissions:
 
 - `Administration: Read` for the branch-protection preflight
 - `Contents: Read & write` for repository dispatch and the update branch
 - `Pull requests: Read & write` for pull-request creation and auto-merge
 
-The current deployment reuses this App for tagging on `sonim1/switchtab`, so it is installed on both selected repositories. Installation
+The current deployment reuses this App for tagging on `sonim1/switchtab`,
+so it is installed on both selected repositories. Installation
 tokens are scoped to the repository and permissions of the requesting job; an
 App private key can still mint tokens for every installation of that App.
 Separate Apps are required for isolation of that private-key authority. The
