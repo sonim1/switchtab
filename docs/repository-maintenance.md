@@ -91,30 +91,21 @@ scan.
 
 ## Pull Request Version Policy
 
-- `.github/workflows/ci.yml` owns pull-request version changes. Contributors
-  should not manually maintain `MARKETING_VERSION` or
-  `CURRENT_PROJECT_VERSION` in `SwitchTab.xcodeproj/project.pbxproj`.
-- A release-relevant PR defaults to a patch bump. `release:minor` and
-  `release:major` select the other supported bump kinds; applying both fails
-  policy before checkout mutation.
-- Documentation-only changes (`*.md`, `*.markdown`, `docs/`, and `specs/`) do
-  not change versions and produce `release=false` after merge.
-- The same exemption covers only `scripts/tests/landing-contract-test.sh` and
-  `scripts/tests/agent-install-contract-test.sh`. Other scripts and workflows
-  remain release-relevant, including the release-policy scripts themselves.
-- The marketing version is derived from the current PR base and normalized to
-  three components. The integer build number increments exactly once.
-- Write-scoped versioning runs only for a same-repository PR targeting `main`
-  whose author association is OWNER, MEMBER, or COLLABORATOR. Fork and
-  untrusted-author PRs fail with an explicit policy message and receive no
-  versioning App token. The job's normal `GITHUB_TOKEN` stays read-only.
-- `VERSION_GITHUB_APP_ID` and `VERSION_GITHUB_APP_PRIVATE_KEY` are repository-
-  level configuration for an App installed only on `switchtab`. Its short-lived
-  job token requests only contents write access. Do not reuse or expose the
-  release-environment credentials in pull-request CI.
-- The bot stages only `SwitchTab.xcodeproj/project.pbxproj`, never force-pushes,
-  and stops after its version commit. The resulting `synchronize` event runs
-  the read-only `verify` job against the new exact head.
+- After committing a release-relevant change, run
+  `scripts/prepare-pr-version.sh origin/main HEAD patch` and commit the
+  resulting `SwitchTab.xcodeproj/project.pbxproj` change.
+- `release:minor` and `release:major` select the matching helper argument.
+  Applying both labels fails the required `verify` check.
+- Documentation-only changes (`*.md`, `*.markdown`, `docs/`, and `specs/`) and
+  the exact landing contract paths `scripts/tests/landing-contract-test.sh`
+  and `scripts/tests/agent-install-contract-test.sh` skip the version bump.
+  Other scripts, workflows, and mixed app changes remain release-relevant.
+- CI verifies the exact PR head with the helper from the current base commit.
+  The check covers same-repository and fork PRs. Its token has read-only
+  Contents permission, and its checkout drops credentials.
+- Tagging runs after a release-relevant merge to protected `main`. It uses the
+  App key from the `release` Environment and a short-lived Contents-write
+  token scoped to `switchtab`.
 
 Repository rollout requirements:
 
@@ -122,11 +113,10 @@ Repository rollout requirements:
 - `main` must require pull requests and the exact `verify` status check;
 - required status checks must be strict so a branch behind `main` cannot merge.
 
-If CI reports conflicting release labels, remove one. If the PR is stale,
-update it from `main` and let CI recalculate. If a non-fast-forward push loses a
-race with another head update, rerun or update the branch; do not force-push the
-bot commit. `scripts/plan-release.sh` remains the final fail-closed guard after
-merge and rejects equal or decreasing versions.
+If the base has advanced, update the branch from `main` and rerun version
+preparation. Run it again if the release label changes. The helper derives
+the marketing version and increments the build once from the base.
+`scripts/plan-release.sh` verifies both increases again after merge.
 
 ## Standard Verification
 

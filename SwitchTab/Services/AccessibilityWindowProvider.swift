@@ -112,9 +112,7 @@ public enum AccessibilityWindowInclusionPolicy {
             subrole: candidate.subrole,
             isMinimized: candidate.isMinimized
         ) {
-            // A resolved CGWindowID is stable across window closes/reorders and
-            // process restarts of the switcher; the positional scheme is only a
-            // fallback for elements the resolver cannot identify.
+            // A negative fallback keeps an unresolved AX element distinct from any unsigned CGWindowID.
             if let windowNumber = candidate.windowNumber {
                 mappings.append(AccessibilityWindowInclusionMapping(
                     originalIndex: candidate.originalIndex,
@@ -124,7 +122,7 @@ public enum AccessibilityWindowInclusionPolicy {
             } else {
                 mappings.append(AccessibilityWindowInclusionMapping(
                     originalIndex: candidate.originalIndex,
-                    windowIdentifier: ownerProcessIdentifier * 10_000 + mappings.count,
+                    windowIdentifier: -(ownerProcessIdentifier * 10_000 + mappings.count + 1),
                     screenCaptureIdentifier: nil
                 ))
             }
@@ -417,7 +415,6 @@ private final class SystemAXWindowAttributeReader: AXWindowAttributeReading {
 public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProviding {
     private let windowNumberResolver: any AXWindowNumberResolving
     private let attributeReader: any AXWindowAttributeReading
-    private let visibleWindows: (Int) -> [CGWindowInfoSnapshot]
 
     public convenience init(windowNumberResolver: any AXWindowNumberResolving = PrivateAXWindowNumberResolver()) {
         self.init(windowNumberResolver: windowNumberResolver, attributeReader: SystemAXWindowAttributeReader())
@@ -425,12 +422,10 @@ public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProvidin
 
     init(
         windowNumberResolver: any AXWindowNumberResolving,
-        attributeReader: any AXWindowAttributeReading,
-        visibleWindows: @escaping (Int) -> [CGWindowInfoSnapshot] = CGWindowInfoProvider.visibleWindows
+        attributeReader: any AXWindowAttributeReading
     ) {
         self.windowNumberResolver = windowNumberResolver
         self.attributeReader = attributeReader
-        self.visibleWindows = visibleWindows
     }
 
     public func windowCount(ownerProcessIdentifier: Int) -> Int? {
@@ -501,34 +496,21 @@ public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProvidin
         )
         let focusedWindowElement = attributeReader.focusedWindowElement(of: appElement)
 
-        // Title-matching heuristic remains only for windows whose CGWindowID
-        // the resolver could not produce.
-        var screenCaptureWindowIndex: ScreenCaptureWindowIndex?
-        if includeScreenCaptureIdentifiers,
-           mappings.contains(where: { $0.screenCaptureIdentifier == nil && !attributes[$0.originalIndex].isMinimized }) {
-            let resolvedIdentifiers = Set(candidates.compactMap(\.windowNumber))
-            let screenCaptureWindows = visibleWindows(ownerProcessIdentifier).filter {
-                !resolvedIdentifiers.contains($0.identifier)
-            }
-            if !screenCaptureWindows.isEmpty {
-                screenCaptureWindowIndex = ScreenCaptureWindowIndex(screenCaptureWindows)
-            }
-        }
-
         for mapping in mappings {
             let windowElement = windowElements[mapping.originalIndex]
             let windowIdentifier = mapping.windowIdentifier
+            let windowAttributes = attributes[mapping.originalIndex]
             activeWindowElements[windowIdentifier] = windowElement
             snapshots.append(
-                windowSnapshot(
+                AccessibilityWindowSnapshot(
                     windowIdentifier: windowIdentifier,
                     ownerProcessIdentifier: ownerProcessIdentifier,
                     ownerName: resolvedOwnerName,
-                    resolvedScreenCaptureIdentifier: includeScreenCaptureIdentifiers ? mapping.screenCaptureIdentifier : nil,
-                    isFocused: focusedWindowElement.map { CFEqual($0, windowElement) } ?? false,
-                    title: attributes[mapping.originalIndex].title ?? "",
-                    isMinimized: attributes[mapping.originalIndex].isMinimized,
-                    screenCaptureWindowIndex: &screenCaptureWindowIndex
+                    title: windowAttributes.title ?? "",
+                    screenCaptureIdentifier: includeScreenCaptureIdentifiers ? mapping.screenCaptureIdentifier : nil,
+                    isMinimized: windowAttributes.isMinimized,
+                    availability: windowAttributes.isMinimized ? .minimized : .available,
+                    isFocused: focusedWindowElement.map { CFEqual($0, windowElement) } ?? false
                 )
             )
         }
@@ -538,29 +520,6 @@ public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProvidin
             with: activeWindowElements
         )
         return snapshots
-    }
-
-    private func windowSnapshot(
-        windowIdentifier: Int,
-        ownerProcessIdentifier: Int,
-        ownerName: String,
-        resolvedScreenCaptureIdentifier: UInt32?,
-        isFocused: Bool,
-        title: String,
-        isMinimized: Bool,
-        screenCaptureWindowIndex: inout ScreenCaptureWindowIndex?
-    ) -> AccessibilityWindowSnapshot {
-        return AccessibilityWindowSnapshot(
-            windowIdentifier: windowIdentifier,
-            ownerProcessIdentifier: ownerProcessIdentifier,
-            ownerName: ownerName,
-            title: title,
-            screenCaptureIdentifier: resolvedScreenCaptureIdentifier
-                ?? (isMinimized ? nil : screenCaptureWindowIndex?.nextIdentifier(titled: title)),
-            isMinimized: isMinimized,
-            availability: isMinimized ? .minimized : .available,
-            isFocused: isFocused
-        )
     }
 
     private func windowAttributes(
@@ -586,145 +545,6 @@ public final class AXWindowSnapshotProvider: AccessibilityWindowSnapshotProvidin
         )
     }
 
-}
-
-struct CGWindowInfoSnapshot {
-    let identifier: UInt32
-    let title: String
-}
-
-private struct TitleMatchBucket {
-    static let empty = TitleMatchBucket(indices: [])
-
-    var indices: [Int]
-    var nextIndex = 0
-}
-
-private struct ScreenCaptureWindowIndex {
-    private let snapshots: [CGWindowInfoSnapshot]
-    private var consumed: [Bool] = []
-    private var bucketsByTitle: [String: TitleMatchBucket] = [:]
-    private var nextFallbackIndex = 0
-
-    init(_ snapshots: [CGWindowInfoSnapshot]) {
-        self.snapshots = snapshots
-
-        for index in snapshots.indices {
-            let snapshot = snapshots[index]
-            guard !snapshot.title.isEmpty else {
-                continue
-            }
-
-            if bucketsByTitle.isEmpty {
-                self.consumed = [Bool](repeating: false, count: snapshots.count)
-                bucketsByTitle.reserveCapacity(snapshots.count)
-            }
-            bucketsByTitle[snapshot.title, default: .empty].indices.append(index)
-        }
-    }
-
-    // Match a window title to its on-screen capture identifier. Titles are matched
-    // first (deduping repeats), falling back to positional order for untitled or
-    // unmatched windows. Each identifier is handed out at most once.
-    mutating func nextIdentifier(titled title: String) -> UInt32? {
-        if !title.isEmpty,
-           let identifier = nextMatchingIdentifier(titled: title) {
-            return identifier
-        }
-
-        guard !consumed.isEmpty else {
-            guard nextFallbackIndex < snapshots.count else {
-                return nil
-            }
-
-            let index = nextFallbackIndex
-            nextFallbackIndex += 1
-            return snapshots[index].identifier
-        }
-
-        while nextFallbackIndex < snapshots.count {
-            let index = nextFallbackIndex
-            nextFallbackIndex += 1
-
-            guard !consumed[index] else {
-                continue
-            }
-
-            consumed[index] = true
-            return snapshots[index].identifier
-        }
-
-        return nil
-    }
-
-    private mutating func nextMatchingIdentifier(titled title: String) -> UInt32? {
-        guard var bucket = bucketsByTitle[title] else {
-            return nil
-        }
-
-        while bucket.nextIndex < bucket.indices.count {
-            let snapshotIndex = bucket.indices[bucket.nextIndex]
-            bucket.nextIndex += 1
-
-            guard !consumed[snapshotIndex] else {
-                continue
-            }
-
-            consumed[snapshotIndex] = true
-            if bucket.nextIndex < bucket.indices.count {
-                bucketsByTitle[title] = bucket
-            } else {
-                bucketsByTitle.removeValue(forKey: title)
-            }
-            return snapshots[snapshotIndex].identifier
-        }
-
-        bucketsByTitle.removeValue(forKey: title)
-        return nil
-    }
-}
-
-private enum CGWindowInfoProvider {
-    static func visibleWindows(ownerProcessIdentifier: Int) -> [CGWindowInfoSnapshot] {
-        guard let windowInfo = CGWindowListCopyWindowInfo(
-            [.optionOnScreenOnly, .excludeDesktopElements],
-            kCGNullWindowID
-        ) as? [[String: Any]] else {
-            return []
-        }
-
-        var snapshots: [CGWindowInfoSnapshot] = []
-        snapshots.reserveCapacity(min(windowInfo.count, 16))
-
-        for info in windowInfo {
-            guard intValue(info[kCGWindowOwnerPID as String]) == ownerProcessIdentifier,
-                  intValue(info[kCGWindowLayer as String]) == 0,
-                  let identifier = intValue(info[kCGWindowNumber as String]) else {
-                continue
-            }
-
-            snapshots.append(
-                CGWindowInfoSnapshot(
-                    identifier: UInt32(identifier),
-                    title: info[kCGWindowName as String] as? String ?? ""
-                )
-            )
-        }
-
-        return snapshots
-    }
-
-    private static func intValue(_ value: Any?) -> Int? {
-        if let number = value as? NSNumber {
-            return number.intValue
-        }
-
-        if let int = value as? Int {
-            return int
-        }
-
-        return nil
-    }
 }
 
 final class AXWindowElementRegistry: @unchecked Sendable {

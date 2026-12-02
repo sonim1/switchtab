@@ -124,6 +124,8 @@ require_command "plutil" "$PLUTIL_BIN"
 require_command "shasum" "$SHASUM_BIN"
 require_command "xmllint" "$XMLLINT_BIN"
 require_command "Sparkle generate_appcast" "$SPARKLE_APPCAST_BIN"
+SPARKLE_SIGN_BIN="$(dirname -- "$(command -v "$SPARKLE_APPCAST_BIN")")/sign_update"
+require_command "Sparkle sign_update" "$SPARKLE_SIGN_BIN"
 
 CHECKSUM_LINE_COUNT=0
 CHECKSUM_LINE=''
@@ -216,41 +218,23 @@ STAGED_CHECKSUM_PATH="$APPCAST_WORK_DIR/$VERSIONED_CHECKSUM_NAME"
 APPCAST_PATH="$APPCAST_WORK_DIR/appcast.xml"
 run_external "Staging DMG" cp "$DMG_PATH" "$STAGED_DMG_PATH"
 
-generate_appcast() {
-    local result
-
+with_sparkle_key() {
+    local tool="$1"
+    shift
     if [[ -n "$APPCAST_PRIVATE_KEY" ]]; then
-        if printf '%s\n' "$APPCAST_PRIVATE_KEY" | "$SPARKLE_APPCAST_BIN" \
-            --ed-key-file - \
-            --download-url-prefix "$DOWNLOAD_URL_PREFIX" \
-            -o "$APPCAST_PATH" \
-            "$APPCAST_WORK_DIR"; then
-            return 0
-        else
-            result=$?
-            echo "Sparkle generate_appcast failed" >&2
-            return "$result"
-        fi
-    fi
-
-    if "$SPARKLE_APPCAST_BIN" \
-        --account "$SPARKLE_KEY_ACCOUNT" \
-        --download-url-prefix "$DOWNLOAD_URL_PREFIX" \
-        -o "$APPCAST_PATH" \
-        "$APPCAST_WORK_DIR"; then
-        return 0
+        printf '%s\n' "$APPCAST_PRIVATE_KEY" | "$tool" --ed-key-file - "$@"
     else
-        result=$?
-        echo "Sparkle generate_appcast failed" >&2
-        return "$result"
+        "$tool" --account "$SPARKLE_KEY_ACCOUNT" "$@"
     fi
 }
 
-generate_appcast
+run_external "Sparkle generate_appcast" with_sparkle_key "$SPARKLE_APPCAST_BIN" \
+    --download-url-prefix "$DOWNLOAD_URL_PREFIX" -o "$APPCAST_PATH" "$APPCAST_WORK_DIR"
 if [[ ! -s "$APPCAST_PATH" ]]; then
     fail "Sparkle generate_appcast produced no appcast.xml"
 fi
 run_external "Generated appcast XML validation" "$XMLLINT_BIN" --noout "$APPCAST_PATH"
+run_external "Appcast signature verification" with_sparkle_key "$SPARKLE_SIGN_BIN" --verify "$APPCAST_PATH"
 
 xml_value() {
     local expression="$1"

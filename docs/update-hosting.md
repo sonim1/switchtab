@@ -140,7 +140,11 @@ exit "$dispatch_status"
 ```
 
 `release-local.sh` builds, signs, notarizes, and staples the DMG.
-`generate-appcast.sh` signs the appcast with the local Keychain key, and
+`generate-appcast.sh` uses Sparkle to sign the DMG enclosure and the final XML
+feed, then verifies the embedded feed signature before staging the files.
+Existing clients can read this feed. New direct builds require its signature,
+even after prolonged verification failures, and verify updates before extraction.
+If the Sparkle key is lost, users can install a fresh Developer ID-signed DMG.
 `generate-release-manifest.sh` binds that exact DMG and checksum to the tagged
 commit. `publish-release.sh` validates the tag and manifest, calls
 `publish-update.sh` to publish R2, and makes the staged GitHub draft public
@@ -155,6 +159,10 @@ rebuilding or replacing the public release.
 The draft is created or reused first, exact assets are staged, R2 and the
 appcast are published, and the GitHub draft is made public last. Generated
 ignored artifacts do not change source provenance.
+
+Both publishers verify the staged XML against `SPARKLE_PUBLIC_ED_KEY` with
+Node.js before making remote changes. R2 receives a snapshot of that verified
+feed and the public HTTPS response must match it byte for byte.
 
 Versioned DMG and checksum objects are immutable. The mutable appcast is
 uploaded only when its numeric Sparkle build version is newer than the

@@ -110,6 +110,7 @@ require_command "shasum" "$SHASUM_BIN"
 require_command "xmllint" "$XMLLINT_BIN"
 require_command "cmp" "$CMP_BIN"
 require_command "Ruby" "$RUBY_BIN"
+require_command "Node.js" node
 if [[ ! -x "$PUBLISH_UPDATE_SCRIPT" ]]; then
     fail "Publish-update script is unavailable: $PUBLISH_UPDATE_SCRIPT" 66
 fi
@@ -246,6 +247,8 @@ fi
 if [[ "$LOCAL_DMG_HASH" != "$EXPECTED_DMG_HASH" ]]; then
     fail "Local DMG checksum mismatch"
 fi
+
+node "$SCRIPT_DIR/verify-appcast.mjs" "$APPCAST_PATH"
 
 if ORIGIN_URL="$("$GIT_BIN" remote get-url origin)"; then
     :
@@ -505,7 +508,7 @@ else
     exit $?
 fi
 
-if run_external "R2 update publication" "$PUBLISH_UPDATE_SCRIPT"; then
+if UPDATE_ARTIFACT_DIR="$UPDATE_OUTPUT_DIR" run_external "R2 update publication" "$PUBLISH_UPDATE_SCRIPT"; then
     :
 else
     exit $?

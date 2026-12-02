@@ -60,6 +60,7 @@ def validate_publication_and_notification(release, notify)
   assert(publish["run"] == 'scripts/publish-release.sh "$RELEASE_TAG"', "Publish release command must be exact")
   assert(publish["env"] == {
     "GH_TOKEN" => "${{ github.token }}",
+    "SPARKLE_PUBLIC_ED_KEY" => "${{ vars.SPARKLE_PUBLIC_ED_KEY }}",
     "CLOUDFLARE_ACCOUNT_ID" => "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
     "R2_ACCESS_KEY_ID" => "${{ secrets.R2_ACCESS_KEY_ID }}",
     "R2_SECRET_ACCESS_KEY" => "${{ secrets.R2_SECRET_ACCESS_KEY }}",
@@ -383,6 +384,7 @@ assert(publish.fetch("run") == "scripts/publish-release.sh \"$RELEASE_TAG\"", "r
 publish_env = publish.fetch("env")
 expected_publish_env = {
   "GH_TOKEN" => "${{ github.token }}",
+  "SPARKLE_PUBLIC_ED_KEY" => "${{ vars.SPARKLE_PUBLIC_ED_KEY }}",
   "CLOUDFLARE_ACCOUNT_ID" => "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
   "R2_ACCESS_KEY_ID" => "${{ secrets.R2_ACCESS_KEY_ID }}",
   "R2_SECRET_ACCESS_KEY" => "${{ secrets.R2_SECRET_ACCESS_KEY }}",
@@ -797,6 +799,8 @@ set -e
     fail "missing Developer ID was discovered only after xcodebuild started"
 
 PREPARE_ONLY_ROOT="$SIGNING_FIXTURE_ROOT/prepare-only"
+mkdir -p "$PREPARE_ONLY_ROOT/workspace"
+touch "$PREPARE_ONLY_ROOT/workspace/.env.release.local"
 PREPARE_ONLY_OUTPUT="$(
     CODESIGN_BIN="$SIGNING_BIN/codesign" \
     CODESIGN_LOG="$SIGNING_LOG" \
@@ -810,6 +814,14 @@ PREPARE_ONLY_OUTPUT="$(
 )"
 [[ "$PREPARE_ONLY_OUTPUT" == *"Prepared direct distribution workspace:"* ]] || \
     fail "prepare-only unexpectedly required a Developer ID identity: $PREPARE_ONLY_OUTPUT"
+[[ ! -e "$PREPARE_ONLY_ROOT/workspace/.env.release.local" && ! -e "$PREPARE_ONLY_ROOT/workspace/scripts" ]] || \
+    fail "prepared workspace contains files outside the build inputs"
+for key in SURequireSignedFeed SUVerifyUpdateBeforeExtraction; do
+    [[ "$(/usr/bin/plutil -extract "$key" raw -o - "$PREPARE_ONLY_ROOT/workspace/SwitchTab/Resources/Info.direct.plist")" == true ]] || \
+        fail "prepared app must enable $key"
+done
+[[ "$(/usr/bin/plutil -extract SUSignedFeedFailureExpirationInterval raw -o - "$PREPARE_ONLY_ROOT/workspace/SwitchTab/Resources/Info.direct.plist")" == 0 ]] || \
+    fail "signed feed failures should remain blocked"
 
 LOCAL_BUILD_ROOT="$SIGNING_FIXTURE_ROOT/local-build"
 : > "$SIGNING_LOG"

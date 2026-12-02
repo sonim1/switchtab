@@ -67,6 +67,9 @@ SECRET_ACCESS_KEY='fixture-secret-value'
 
 mkdir -p "$FIXTURE_ROOT/scripts" "$ARTIFACT_DIR" "$PUBLIC_DIR" "$ORIGIN_DIR" "$BIN_DIR"
 cp "$SCRIPT_SOURCE" "$FIXTURE_SCRIPT"
+cp "$PROJECT_ROOT/scripts/verify-appcast.mjs" "$FIXTURE_ROOT/scripts/"
+fixture_public_key="$(node "$SCRIPT_DIR/sign-appcast-fixture.mjs" "$TEMP_ROOT/key.pem")"
+export SPARKLE_PUBLIC_ED_KEY="$fixture_public_key"
 chmod +x "$FIXTURE_SCRIPT"
 printf "CLOUDFLARE_API_TOKEN='%s'\n" "$TRACE_SECRET" > "$TRACE_CONFIG"
 
@@ -294,10 +297,8 @@ if [[ -n "$output_path" ]]; then
     if [[ "$http_status" == 200 ]]; then
         if [[ "${FAKE_CORRUPT_KEY:-}" == "$key" ]]; then
             printf 'corrupt public content\n' > "$output_path"
-        elif [[ "${FAKE_BAD_APPCAST:-0}" == 1 && "$key" == appcast.xml ]]; then
-            cat > "$output_path" <<'EOF_XML'
-<?xml version="1.0"?><rss><channel><item><enclosure url="https://evil.example/SwitchTab-1.2-7.dmg" /></item></channel></rss>
-EOF_XML
+        elif [[ "${FAKE_BAD_APPCAST:-0}" == 1 && -z "$is_origin" && "$key" == appcast.xml ]]; then
+            sed 's|<item>|<item><title>Altered feed</title>|' "$PUBLIC_DIR/$key" > "$output_path"
         else
             if [[ -n "$is_origin" ]]; then
                 cp "$ORIGIN_DIR/$key" "$output_path"
@@ -372,9 +373,11 @@ EOF_XML
 <?xml version="1.0"?><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><enclosure url="$enclosure_url" /><sparkle:version>$build_version</sparkle:version></item></channel></rss>
 EOF_XML
     fi
+    node "$SCRIPT_DIR/sign-appcast-fixture.mjs" "$TEMP_ROOT/key.pem" "$destination"
 }
 
 reset_fixture() {
+    SPARKLE_PUBLIC_ED_KEY="$fixture_public_key"
     rm -rf "$ARTIFACT_DIR" "$PUBLIC_DIR" "$ORIGIN_DIR"
     mkdir -p "$ARTIFACT_DIR" "$PUBLIC_DIR" "$ORIGIN_DIR"
     : > "$WRANGLER_LOG"
@@ -591,6 +594,21 @@ cp "$ARTIFACT_DIR/appcast.xml" "$PUBLIC_DIR/appcast.xml"
 invoke_script
 assert_status 0
 assert_no_appcast_upload
+
+# A staged feed must authenticate before the publisher touches R2.
+for bad_signature in unsigned tampered wrong_key missing_key; do
+    reset_fixture
+    case "$bad_signature" in
+        unsigned) sed -i '' '/<!-- sparkle-signatures:/,$d' "$ARTIFACT_DIR/appcast.xml" ;;
+        tampered) sed -i '' "s/version=\"1.0\"/version='1.0'/" "$ARTIFACT_DIR/appcast.xml" ;;
+        wrong_key) SPARKLE_PUBLIC_ED_KEY="$(node "$SCRIPT_DIR/sign-appcast-fixture.mjs" "$TEMP_ROOT/other.pem")" ;;
+        missing_key) SPARKLE_PUBLIC_ED_KEY='' ;;
+    esac
+    invoke_script
+    assert_failed
+    assert_no_uploads
+    [[ ! -s "$CURL_LOG" ]] || fail "$bad_signature feed reached R2"
+done
 
 # Unsafe Sparkle build versions fail before any network mutation.
 for unsafe_build_version in missing alpha too_many_parts; do

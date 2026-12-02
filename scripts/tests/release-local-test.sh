@@ -406,7 +406,7 @@ def validate_release_operations!(readme)
     assert_documented(app_setup.include?(permission), "missing unified GitHub App permission: #{permission}")
   end
   assert_documented(app_setup_text.match?(/Workflow YAML injects Apple.*Sparkle.*R2 secrets only into `release` steps/i), "release secret references must be documented")
-  assert_documented(app_setup_text.match?(/tap App private key only into `notify`/i), "notify secret references must be documented")
+  assert_documented(app_setup_text.match?(/App private key is used only for main-branch tagging and Homebrew notification/i), "App-key consumers must be main-branch tagging and Homebrew notification")
   assert_documented(app_setup_text.match?(/Each Environment makes all its secrets available to jobs that reference it.*separate Environments/i), "Environment secret availability boundary must be documented")
 
   app_commands = fenced_blocks(app_setup).join("\n")
@@ -570,6 +570,16 @@ assert_mutation_rejected(
   "missing Administration read permission",
   readme,
   readme.sub(/^.*`Administration: Read`.*\n/, "")
+)
+assert_mutation_rejected(
+  "omits tagging from the App-key consumers",
+  readme,
+  readme.sub("only for main-branch tagging and Homebrew notification", "only for Homebrew notification")
+)
+assert_mutation_rejected(
+  "describes a PR job as an App-key consumer",
+  readme,
+  readme.sub("only for main-branch tagging and Homebrew notification", "for PR versioning, main-branch tagging, and Homebrew notification")
 )
 assert_mutation_rejected(
   "false Environment secret isolation",

@@ -101,7 +101,13 @@ public final class WindowThumbnailStore: ObservableObject {
         case undecodable
     }
 
-    private var thumbnails: [String: WindowThumbnail] = [:]
+    private struct Entry: Equatable {
+        let thumbnail: WindowThumbnail
+        let captureIdentifier: UInt32?
+        let windowTitle: String?
+    }
+
+    private var thumbnails: [String: Entry] = [:]
     private var decodedImages: [String: CachedThumbnailImage] = [:]
     private var accessOrder: [String] = []
     private let maximumEntryCount: Int
@@ -130,7 +136,7 @@ public final class WindowThumbnailStore: ObservableObject {
     }
 
     var estimatedCost: Int {
-        thumbnails.values.reduce(0) { $0 + $1.estimatedCost }
+        thumbnails.values.reduce(0) { $0 + $1.thumbnail.estimatedCost }
     }
 
     func containsThumbnail(for key: String) -> Bool {
@@ -138,10 +144,11 @@ public final class WindowThumbnailStore: ObservableObject {
     }
 
     func thumbnail(for key: String) -> WindowThumbnail? {
-        thumbnails[key]
+        thumbnails[key]?.thumbnail
     }
 
     public func image(for key: String) -> NSImage? {
+        guard !previewPermissionBlocked else { return nil }
         touch(key)
         if let cachedImage = decodedImages[key] {
             switch cachedImage {
@@ -152,7 +159,7 @@ public final class WindowThumbnailStore: ObservableObject {
             }
         }
 
-        guard let pngData = thumbnails[key]?.pngData else {
+        guard let pngData = thumbnails[key]?.thumbnail.pngData else {
             return nil
         }
 
@@ -166,13 +173,34 @@ public final class WindowThumbnailStore: ObservableObject {
     }
 
     public func setThumbnail(_ thumbnail: WindowThumbnail, for key: String) {
-        if thumbnails[key] == thumbnail {
+        setEntry(Entry(thumbnail: thumbnail, captureIdentifier: nil, windowTitle: nil), for: key)
+    }
+
+    func setThumbnail(_ thumbnail: WindowThumbnail, for window: WindowItem) {
+        setEntry(Entry(
+            thumbnail: thumbnail,
+            captureIdentifier: window.screenCaptureIdentifier,
+            windowTitle: window.switcherListItem.title
+        ), for: window.id)
+    }
+
+    func discardMismatchedThumbnail(for window: WindowItem) {
+        guard let entry = thumbnails[window.id] else { return }
+        if window.isMinimized || window.screenCaptureIdentifier == nil
+            || entry.captureIdentifier != window.screenCaptureIdentifier
+            || entry.windowTitle != window.switcherListItem.title {
+            removeThumbnail(for: window.id)
+        }
+    }
+
+    private func setEntry(_ entry: Entry, for key: String) {
+        if thumbnails[key] == entry {
             touch(key)
             return
         }
 
         objectWillChange.send()
-        thumbnails[key] = thumbnail
+        thumbnails[key] = entry
         decodedImages.removeValue(forKey: key)
         touch(key)
         evictIfNeeded(
@@ -187,7 +215,7 @@ public final class WindowThumbnailStore: ObservableObject {
             return
         }
 
-        guard thumbnailsByKey != thumbnails else {
+        guard thumbnailsByKey != thumbnails.mapValues(\.thumbnail) else {
             return
         }
 
@@ -195,10 +223,10 @@ public final class WindowThumbnailStore: ObservableObject {
         if !decodedImages.isEmpty {
             // Keep decoded images only for keys whose thumbnail is unchanged.
             decodedImages = decodedImages.filter { key, _ in
-                thumbnailsByKey[key] == thumbnails[key]
+                thumbnailsByKey[key] == thumbnails[key]?.thumbnail
             }
         }
-        thumbnails = thumbnailsByKey
+        thumbnails = thumbnailsByKey.mapValues { Entry(thumbnail: $0, captureIdentifier: nil, windowTitle: nil) }
         accessOrder = accessOrder.filter { thumbnailsByKey[$0] != nil }
         for key in thumbnailsByKey.keys.sorted() where !accessOrder.contains(key) {
             accessOrder.append(key)
@@ -407,7 +435,8 @@ public final class WindowThumbnailLoader {
     public func beginRefresh(
         permissionState: PermissionState,
         viewportPixelSize: CGSize = CGSize(width: 240, height: 165),
-        preservingCachedThumbnails: Bool = false
+        preservingCachedThumbnails: Bool = false,
+        windows: [WindowItem] = []
     ) {
         refreshGeneration += 1
         didEmitFirstThumbnailForGeneration = false
@@ -422,9 +451,19 @@ public final class WindowThumbnailLoader {
         updatePreviewLoadingIDs()
         self.viewportPixelSize = viewportPixelSize
         refreshTask?.cancel()
-        if !preservingCachedThumbnails || !previewsAllowed {
+        if preservingCachedThumbnails && previewsAllowed {
+            for window in windows {
+                store.discardMismatchedThumbnail(for: window)
+            }
+        } else {
             store.clear()
         }
+    }
+
+    func discardPreviewsIfDenied(_ permission: PermissionGrantState) {
+        guard permission.blocksCapability else { return }
+        store.setPreviewPermissionBlocked(true)
+        cancel()
     }
 
     func requestThumbnail(
@@ -564,12 +603,13 @@ public final class WindowThumbnailLoader {
 
                 completedWindowIDs.insert(window.id)
                 if let thumbnail {
-                    store.setThumbnail(thumbnail, for: window.id)
+                    store.setThumbnail(thumbnail, for: window)
                     if !didEmitFirstThumbnailForGeneration {
                         didEmitFirstThumbnailForGeneration = true
                         SwitcherPerformanceTrace.firstThumbnail()
                     }
                 } else {
+                    store.removeThumbnail(for: window.id)
                     failedWindowIDs.insert(window.id)
                 }
                 updatePreviewLoadingIDs()
@@ -668,7 +708,8 @@ public actor ScreenCaptureKitWindowThumbnailCapturer: WindowThumbnailCapturing {
         }
 
         do {
-            guard let captureWindow = windowsByIdentifier[screenCaptureIdentifier] else {
+            guard let captureWindow = windowsByIdentifier[screenCaptureIdentifier],
+                  captureWindow.owningApplication?.processID == pid_t(window.ownerProcessIdentifier) else {
                 return nil
             }
 

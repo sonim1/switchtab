@@ -173,7 +173,7 @@ enum AccessibilityWindowProviderTests {
         )
 
         try expectEqual(mappings.map(\.originalIndex), [1])
-        try expectEqual(mappings.map(\.windowIdentifier), [420_000])
+        try expectEqual(mappings.map(\.windowIdentifier), [-420_001])
     }
 
     static func testWindowInclusionPolicyUsesResolvedWindowNumberAsStableIdentifier() throws {
@@ -198,7 +198,7 @@ enum AccessibilityWindowProviderTests {
             ]
         )
 
-        try expectEqual(mappings.map(\.windowIdentifier), [555, 420_001])
+        try expectEqual(mappings.map(\.windowIdentifier), [555, -420_002])
         try expectEqual(mappings.map(\.screenCaptureIdentifier), [UInt32(555), nil])
     }
 
@@ -646,7 +646,7 @@ enum AccessibilityWindowProviderTests {
 }
 
 final class WindowPreviewMatchingTests: XCTestCase {
-    func testFallbackOnlyUsesUnassignedOnscreenWindows() throws {
+    func testUnresolvedWindowsRemainSwitchableWithoutBeingAssignedAnotherPreview() throws {
         let owner = 23_000
         let attributes: [AXWindowAttributeSnapshot] = [
             .init(role: "AXWindow", subrole: "AXStandardWindow", title: "Document", isMinimized: false),
@@ -658,19 +658,21 @@ final class WindowPreviewMatchingTests: XCTestCase {
         defer { AXWindowElementRegistry.shared.removeAll(ownerProcessIdentifier: owner) }
         let provider = AXWindowSnapshotProvider(
             windowNumberResolver: FixedAXWindowNumberResolver(
-                elements: [elements[0], elements[2]], identifiers: [101, 103]
+                elements: [elements[0], elements[2]], identifiers: [230_000_002, 103]
             ),
             attributeReader: BatchedAXWindowAttributeReader(
                 windowElements: elements, individualAttributes: attributes, batchedResults: attributes
-            ),
-            visibleWindows: { _ in
-                [101, 103, 104].map { CGWindowInfoSnapshot(identifier: $0, title: "Document") }
-            }
+            )
         )
         let snapshots = try XCTUnwrap(provider.windows(
             ownerProcessIdentifier: owner, ownerName: "Fixture", includeScreenCaptureIdentifiers: true
         ))
-        XCTAssertEqual(snapshots.map(\.screenCaptureIdentifier), [101, nil, 104])
+        XCTAssertEqual(snapshots.map(\.screenCaptureIdentifier), [230_000_002, nil, nil])
+        XCTAssertEqual(Set(snapshots.map(\.windowIdentifier)).count, snapshots.count)
+        XCTAssertTrue(AXWindowElementRegistry.shared.element(
+            ownerProcessIdentifier: owner,
+            windowIdentifier: snapshots[2].windowIdentifier
+        ).map { CFEqual($0, elements[3]) } ?? false)
     }
 }
 

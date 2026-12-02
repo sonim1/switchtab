@@ -63,6 +63,9 @@ MANIFEST_NAME='release-manifest.json'
 VALID_COMMIT='0123456789abcdef0123456789abcdef01234567'
 
 mkdir -p "$FIXTURE_ROOT/scripts" "$UPDATE_DIR" "$FAKE_BIN" "$GH_ASSETS"
+cp "$PROJECT_ROOT/scripts/verify-appcast.mjs" "$FIXTURE_ROOT/scripts/"
+fixture_public_key="$(node "$SCRIPT_DIR/sign-appcast-fixture.mjs" "$TEMP_ROOT/key.pem")"
+export SPARKLE_PUBLIC_ED_KEY="$fixture_public_key"
 
 cat > "$FAKE_BIN/git" <<'EOF'
 #!/usr/bin/env bash
@@ -234,6 +237,7 @@ write_appcast() {
 <sparkle:shortVersionString>$version</sparkle:shortVersionString>
 </item></channel></rss>
 EOF
+    node "$SCRIPT_DIR/sign-appcast-fixture.mjs" "$TEMP_ROOT/key.pem" "$UPDATE_DIR/appcast.xml"
 }
 
 write_legacy_appcast() {
@@ -246,6 +250,7 @@ write_legacy_appcast() {
 <enclosure url="$url" sparkle:shortVersionString="$version" />
 </item></channel></rss>
 EOF
+    node "$SCRIPT_DIR/sign-appcast-fixture.mjs" "$TEMP_ROOT/key.pem" "$UPDATE_DIR/appcast.xml"
 }
 
 write_valid_artifacts() {
@@ -564,6 +569,13 @@ grep -Fxq 'publish-update' "$ORDER_LOG" || fail "R2 publisher did not run"
 ! grep -Fq 'release edit ' "$ORDER_LOG" || fail "R2 failure exposed the release"
 
 # Input, XML, and checksum validation all happen before GitHub mutation.
+reset_scenario
+sed -i '' '/<!-- sparkle-signatures:/,$d' "$UPDATE_DIR/appcast.xml"
+run_release v1.2
+assert_status 66
+assert_output_contains 'Missing Sparkle feed signature'
+assert_no_mutation
+
 reset_scenario
 run_release
 assert_status 64
