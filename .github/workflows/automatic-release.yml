@@ -7,7 +7,6 @@ name: Automatic Release
 
 permissions:
   contents: read
-  actions: write
 
 concurrency:
   group: switchtab-automatic-release
@@ -15,12 +14,12 @@ concurrency:
   queue: max
 
 jobs:
-  release:
+  plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: write
+    outputs:
+      release: "${{ steps.release-plan.outputs.release }}"
+      tag: "${{ steps.release-plan.outputs.tag }}"
     steps:
       - name: Checkout pushed commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -54,19 +53,27 @@ jobs:
           HEAD_SHA: "${{ github.sha }}"
         run: scripts/plan-release.sh "$BASE_SHA" "$HEAD_SHA" "$GITHUB_OUTPUT"
 
+  release:
+    needs: plan
+    if: "${{ needs.plan.outputs.release == 'true' }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+      actions: write
+    steps:
       - name: Create tagging GitHub App token
-        if: "${{ steps.release-plan.outputs.release == 'true' }}"
         id: tag-token
         uses: actions/create-github-app-token@67018539274d69449ef7c02e8e71183d1719ab42
         with:
-          app-id: "${{ vars.VERSION_GITHUB_APP_ID }}"
-          private-key: "${{ secrets.VERSION_GITHUB_APP_PRIVATE_KEY }}"
+          app-id: "${{ vars.TAP_GITHUB_APP_ID }}"
+          private-key: "${{ secrets.TAP_GITHUB_APP_PRIVATE_KEY }}"
           owner: sonim1
           repositories: switchtab
           permission-contents: write
 
       - name: Checkout for tag publication
-        if: "${{ steps.release-plan.outputs.release == 'true' }}"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: "${{ github.sha }}"
@@ -75,16 +82,14 @@ jobs:
           token: "${{ steps.tag-token.outputs.token }}"
 
       - name: Fetch tags
-        if: "${{ steps.release-plan.outputs.release == 'true' }}"
         shell: bash
         run: git fetch --force --tags origin
 
       - name: Create or verify annotated release tag
         id: tag
-        if: "${{ steps.release-plan.outputs.release == 'true' }}"
         shell: bash
         env:
-          RELEASE_TAG: "${{ steps.release-plan.outputs.tag }}"
+          RELEASE_TAG: "${{ needs.plan.outputs.tag }}"
           EXPECTED_SHA: "${{ github.sha }}"
         run: |
           set -euo pipefail
@@ -111,9 +116,9 @@ jobs:
           echo 'created=true' >> "$GITHUB_OUTPUT"
 
       - name: Dispatch release workflow
-        if: "${{ steps.release-plan.outputs.release == 'true' && steps.tag.outputs.created == 'false' }}"
+        if: "${{ steps.tag.outputs.created == 'false' }}"
         shell: bash
         env:
           GH_TOKEN: "${{ github.token }}"
-          RELEASE_TAG: "${{ steps.release-plan.outputs.tag }}"
+          RELEASE_TAG: "${{ needs.plan.outputs.tag }}"
         run: gh workflow run release.yml --ref "$RELEASE_TAG" -f tag="$RELEASE_TAG"

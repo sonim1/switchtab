@@ -737,14 +737,6 @@ PUBLIC_APPCAST_STATUS="$(fetch_http "$APPCAST_URL?switchtab-verify=$PUBLIC_CACHE
 if [[ "$PUBLIC_APPCAST_STATUS" != 200 ]]; then
     fail "Public appcast verification returned HTTP $PUBLIC_APPCAST_STATUS"
 fi
-if PUBLIC_ENCLOSURE_URL="$(appcast_enclosure_url "$PUBLIC_APPCAST_PATH")"; then
-    :
-else
-    public_appcast_status=$?
-    exit "$public_appcast_status"
-fi
-if [[ "$PUBLIC_ENCLOSURE_URL" != "$EXPECTED_DMG_URL" ]]; then
-    fail "Public appcast enclosure URL mismatch"
-fi
+"$CMP_BIN" -s "$APPCAST_PATH" "$PUBLIC_APPCAST_PATH" || fail "Public appcast differs from the verified local feed"
 
 printf '%s\n' "$APPCAST_URL"

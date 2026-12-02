@@ -294,10 +294,8 @@ if [[ -n "$output_path" ]]; then
     if [[ "$http_status" == 200 ]]; then
         if [[ "${FAKE_CORRUPT_KEY:-}" == "$key" ]]; then
             printf 'corrupt public content\n' > "$output_path"
-        elif [[ "${FAKE_BAD_APPCAST:-0}" == 1 && "$key" == appcast.xml ]]; then
-            cat > "$output_path" <<'EOF_XML'
-<?xml version="1.0"?><rss><channel><item><enclosure url="https://evil.example/SwitchTab-1.2-7.dmg" /></item></channel></rss>
-EOF_XML
+        elif [[ "${FAKE_BAD_APPCAST:-0}" == 1 && -z "$is_origin" && "$key" == appcast.xml ]]; then
+            sed 's|<item>|<item><title>Altered feed</title>|' "$PUBLIC_DIR/$key" > "$output_path"
         else
             if [[ -n "$is_origin" ]]; then
                 cp "$ORIGIN_DIR/$key" "$output_path"

@@ -2,34 +2,44 @@
 
 ## Pull Request Versions
 
-For normal product work, open a pull request without editing
-`MARKETING_VERSION` or `CURRENT_PROJECT_VERSION`. CI calculates and commits the
-version on the pull-request branch before verification:
+After committing your product changes on a PR branch, prepare its version
+against the current `main` of the SwitchTab repository. For a patch:
 
-- no release label: patch, for example `1.0.4` to `1.0.5`
-- `release:minor`: minor, for example `1.0.4` to `1.1.0`
-- `release:major`: major, for example `1.0.4` to `2.0.0`
+```bash
+git fetch origin main
+scripts/prepare-pr-version.sh origin/main HEAD patch
+git add -- SwitchTab.xcodeproj/project.pbxproj
+git commit -m "Prepare release version"
+```
 
-Every release bump increments the integer build number once. Applying both
-release labels is invalid and blocks CI until one is removed. Documentation-
-only changes under `*.md`, `*.markdown`, `docs/`, or `specs/` do not change
-either version and do not create a release after merge.
+Use the remote for the upstream SwitchTab repository if working from a fork.
+The helper applies these label rules and increments the integer build number
+once per release:
 
-The exact landing-only test paths `scripts/tests/landing-contract-test.sh` and
-`scripts/tests/agent-install-contract-test.sh` are also excluded. Other scripts,
-workflows, and changes mixed with app code remain release-relevant.
+- Default to `patch`, for example `1.0.4` to `1.0.5`.
+- Use `minor` with `release:minor`, for example `1.0.4` to `1.1.0`.
+- Use `major` with `release:major`, for example `1.0.4` to `2.0.0`.
 
-Automatic version commits are limited to trusted contributors working from a
-branch in this repository. Update an older pull-request branch from `main` when
-GitHub reports it is behind; CI then recalculates from the latest base.
+The required `verify` check runs for contributors and forks with read-only
+permissions. It calculates the expected versions with the base commit’s helper
+and fails on a mismatch or conflicting labels. When the PR base or label
+changes, rerun preparation and commit any resulting change.
+
+Documentation-only changes under `*.md`, `*.markdown`, `docs/`, or `specs/`
+skip version preparation. The exact landing-only contract paths
+`scripts/tests/landing-contract-test.sh` and
+`scripts/tests/agent-install-contract-test.sh` have the same exemption.
+Other scripts, workflows, and mixed app changes remain release-relevant.
 
 ## GitHub Configuration
 
-PR version preparation and automatic tag publication use repository variable
-`VERSION_GITHUB_APP_ID` and repository secret `VERSION_GITHUB_APP_PRIVATE_KEY`.
-Install that App on `sonim1/switchtab` with `Contents: Read & write`.
-Both workflows request a token for only `switchtab` and only Contents write;
-the automatic workflow mints it only after a release-relevant plan.
+After a release-relevant merge to protected `main`, automatic tag publication
+uses `TAP_GITHUB_APP_ID` and `TAP_GITHUB_APP_PRIVATE_KEY` from the protected
+`release` Environment. Install that App on `sonim1/switchtab` with Contents
+write permission. The tagging job requests a short-lived token limited to
+`switchtab` and Contents write. Remove the retired repository-level
+`VERSION_GITHUB_APP_PRIVATE_KEY` and `VERSION_GITHUB_APP_ID` when migrating.
+PR workflows need no App credentials.
 
 The release workflow expects these `release-signing` Environment variables:
 
@@ -83,16 +93,15 @@ copies. Remove temporary exports immediately after registration.
 ## Protected Release Environment
 
 Create a GitHub `release-signing` Environment for Apple, Sparkle, and R2
-credentials. Keep the existing `release` Environment for the tap App private key
-and App ID only. The current automatic mode has no required
+credentials. Keep the existing `release` Environment for the tagging and Homebrew App
+private key and App ID only. The current automatic mode has no required
 reviewer rule: merging a release-relevant PR into `main` is the production
 release authorization point.
 
 The secret-free `verify` job does not use the protected Environment. Workflow
 YAML injects Apple, Sparkle, and R2 secrets only into `release` steps, and the
-tap App private key only into `notify`. Each Environment makes all its secrets
-available to jobs that reference it; these separate Environments prevent the
-notification job from receiving signing and publishing credentials.
+App private key only into main-branch tagging and Homebrew notification.
+Both jobs use a separate Environment from signing and publishing.
 
 Both Environments use selected deployment policies for the `main` branch and
 `v*` tags. This preserves main-ref recovery dispatch while rejecting feature
@@ -104,8 +113,8 @@ successful signed release before removing their old copies from `release`.
 `scripts/setup-release-secrets.sh` writes only the signing Environment.
 
 Adding required reviewers deliberately changes merge-to-main releases into
-manual approval. Both `release` and enabled `notify` jobs then pause
-independently.
+manual approval. Tagging, signing, and enabled notification jobs then pause at their
+respective Environments.
 
 ## Homebrew Tap Integration
 
@@ -121,8 +130,7 @@ When enabled, store `TAP_GITHUB_APP_PRIVATE_KEY` and `TAP_GITHUB_APP_ID` in the
 - `Contents: Read & write` for repository dispatch and the update branch
 - `Pull requests: Read & write` for pull-request creation and auto-merge
 
-The current deployment reuses this App for version preparation and tagging on
-`sonim1/switchtab`, so it is installed on both selected repositories. Installation
+The current deployment reuses this App for tagging on `sonim1/switchtab`, so it is installed on both selected repositories. Installation
 tokens are scoped to the repository and permissions of the requesting job; an
 App private key can still mint tokens for every installation of that App.
 Separate Apps are required for isolation of that private-key authority. The
@@ -146,7 +154,7 @@ and protect its default branch in strict mode with exact required checks
 ## Tags and Release Execution
 
 Protect creation of `v*` tags with a ruleset allowing only repository admins and
-the installed version/tagging GitHub App named by `VERSION_GITHUB_APP_ID`.
+the tagging GitHub App named by `TAP_GITHUB_APP_ID` in the `release` Environment.
 The built-in GitHub Actions integration is not an eligible ruleset bypass actor
 for this repository. A separate immutable-tag
 ruleset blocks updates and deletion without an automation bypass; recovery must
@@ -261,6 +269,7 @@ exit "$dispatch_status"
 
 ## Immutability Rules
 
+- Keep immutable releases enabled in the GitHub repository settings. Attach all three assets to the draft before publication. GitHub locks the tag and attachments when the release becomes public. The setting applies to newly published releases.
 - Versioned DMG and checksum objects are immutable.
 - A rerun with byte-identical assets is verification-only and safe.
 - Different bytes under an existing versioned name stop the release.

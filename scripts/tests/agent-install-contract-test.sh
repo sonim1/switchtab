@@ -41,6 +41,10 @@ assert ''.join(parser.parts).strip() == prompt, 'homepage prompt drift'
 section = readme.split('### Install with AI', 1)[1].split('\n## ', 1)[0]
 blocks = re.findall(r'```text\n(.*?)\n```', section, re.DOTALL)
 assert blocks == [prompt], 'README prompt drift'
+assert 'Before copying, run the signature and notarization checks in step 6 on the mounted app.' in prompt
+assert 'For either installation method' in prompt
+assert 'identifier "com.royjen.switchtab" and certificate leaf[subject.OU] = "28YQ9VM8TL"' in prompt
+assert 'spctl --assess --type execute' in prompt
 assert '<label for="agent-install-prompt">Installation prompt</label>' in html
 assert '<summary>Install with AI</summary>' in html
 assert 'href="/install-with-ai.txt"' in html

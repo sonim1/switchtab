@@ -1,9 +1,10 @@
 # Direct Distribution
 
 The checked-in Xcode project stays Sparkle-free for App Store-oriented builds.
-The direct-distribution script copies the project into an isolated generated
-workspace, then adds Sparkle, the `DIRECT_DISTRIBUTION` compilation condition,
-and `Info.direct.plist` there. It does not modify `SwitchTab.xcodeproj`.
+The direct-distribution script copies Git-tracked files from `SwitchTab/`,
+`SwitchTabTests/` and `SwitchTab.xcodeproj/` into a fresh workspace. Stage new
+source files before building. The script adds Sparkle, the
+`DIRECT_DISTRIBUTION` compilation condition and `Info.direct.plist` there.
 The generated package pins Sparkle 2.9.6 at
 `ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a`.
 

@@ -3,7 +3,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
-CI_WORKFLOW_PATH="$PROJECT_ROOT/.github/workflows/ci.yml"
 AUTOMATIC_WORKFLOW_PATH="$PROJECT_ROOT/.github/workflows/automatic-release.yml"
 
 fail() {
@@ -12,24 +11,19 @@ fail() {
 }
 
 missing_workflows=()
-[[ -f "$CI_WORKFLOW_PATH" ]] || missing_workflows+=(".github/workflows/ci.yml")
 [[ -f "$AUTOMATIC_WORKFLOW_PATH" ]] || missing_workflows+=(".github/workflows/automatic-release.yml")
 [[ "${#missing_workflows[@]}" -eq 0 ]] || fail "missing workflows: ${missing_workflows[*]}"
 
-/usr/bin/ruby - "$CI_WORKFLOW_PATH" "$AUTOMATIC_WORKFLOW_PATH" <<'RUBY'
+/usr/bin/ruby - "$AUTOMATIC_WORKFLOW_PATH" <<'RUBY'
 require "yaml"
 
-ci_path, automatic_path = ARGV
-ci_source = File.read(ci_path)
-automatic_source = File.read(automatic_path)
-ci = YAML.safe_load(ci_source, permitted_classes: [], permitted_symbols: [], aliases: false)
+automatic_source = File.read(ARGV.fetch(0))
 automatic = YAML.safe_load(automatic_source, permitted_classes: [], permitted_symbols: [], aliases: false)
 
 CHECKOUT_ACTION = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-SETUP_NODE_ACTION = "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020"
 APP_TOKEN_ACTION = "actions/create-github-app-token@67018539274d69449ef7c02e8e71183d1719ab42"
-RELEASE_CONDITION = "${{ steps.release-plan.outputs.release == 'true' }}"
-RECOVERY_CONDITION = "${{ steps.release-plan.outputs.release == 'true' && steps.tag.outputs.created == 'false' }}"
+RELEASE_CONDITION = "${{ needs.plan.outputs.release == 'true' }}"
+RECOVERY_CONDITION = "${{ steps.tag.outputs.created == 'false' }}"
 
 def assert(condition, message)
   raise "FAIL: #{message}" unless condition
@@ -66,120 +60,35 @@ def assert_no_release_secrets(source, label, allowed: [])
     R2_SECRET_ACCESS_KEY
     TAP_GITHUB_APP_PRIVATE_KEY
   ]
-  referenced = forbidden.select { |name| source.include?(name) }
+  referenced = (forbidden - allowed).select { |name| source.include?(name) }
   assert(referenced.empty?, "#{label} contains release credential names: #{referenced.join(', ')}")
 end
-
-assert(ci["name"] == "CI", "PR workflow name must be CI")
-assert(ci.fetch("on") == {
-  "pull_request" => { "types" => %w[opened reopened synchronize labeled unlabeled] },
-}, "CI must run only for the supported pull_request activity types")
-assert(ci["permissions"] == { "contents" => "read" }, "CI workflow permissions must be exactly contents: read")
-assert(ci.fetch("jobs").keys == %w[policy version verify], "CI must contain policy, version, and verify jobs")
-
-ci_job = ci.fetch("jobs").fetch("verify")
-assert(ci_job["runs-on"] == "macos-26", "CI must run on macos-26")
-assert(ci_job["permissions"] == { "contents" => "read" }, "CI job permissions must be exactly contents: read")
-assert(ci_job["timeout-minutes"].is_a?(Integer) && ci_job["timeout-minutes"].between?(1, 45), "CI timeout must be bounded")
-
-ci_names = ci_job.fetch("steps").map { |step| step["name"] }
-assert(ci_names == [
-  "Checkout pull request head",
-  "Validate release plan",
-  "Setup Node.js",
-  "Install release tooling",
-  "Run release contract tests",
-  "Run Swift tests",
-  "Build unsigned Debug app"
-], "CI semantic step list must be exact")
-ci_steps = steps_by_name(ci_job, "CI")
-
-ci_checkout = ci_steps.fetch("Checkout pull request head")
-assert(ci_checkout["uses"] == CHECKOUT_ACTION, "CI checkout must use the existing reviewed SHA")
-assert(ci_checkout["with"] == {
-  "ref" => "${{ github.event.pull_request.head.sha }}",
-  "fetch-depth" => 0,
-  "persist-credentials" => false
-}, "CI checkout must use the exact PR head with full history and no retained credentials")
-
-ci_plan = ci_steps.fetch("Validate release plan")
-assert(ci_plan["id"] == "release-plan", "CI planner must expose release-plan outputs")
-assert(ci_plan["shell"] == "bash", "CI planner must explicitly use bash")
-assert(ci_plan["env"] == {
-  "BASE_SHA" => "${{ github.event.pull_request.base.sha }}",
-  "HEAD_SHA" => "${{ github.event.pull_request.head.sha }}"
-}, "CI planner must receive exact PR base and head SHAs")
-assert(ci_plan["run"] == 'scripts/plan-release.sh "$BASE_SHA" "$HEAD_SHA" "$GITHUB_OUTPUT"', "CI planner must write directly to GITHUB_OUTPUT")
-
-ci_node = ci_steps.fetch("Setup Node.js")
-assert(ci_node["uses"] == SETUP_NODE_ACTION, "CI setup-node must use the existing reviewed SHA")
-assert(ci_node["with"] == { "node-version" => "24.18.0" }, "CI Node.js version must match release verification")
-
-ci_install = ci_steps.fetch("Install release tooling")
-assert(ci_install["shell"] == "bash", "CI tooling install must explicitly use bash")
-assert(ci_install["run"] == "npm ci --ignore-scripts", "CI tooling install command must be exact")
-
-expected_contract_tests = %w[
-  scripts/tests/release-tooling-test.sh
-  scripts/tests/release-local-test.sh
-  scripts/tests/release-secrets-test.sh
-  scripts/tests/generate-appcast-test.sh
-  scripts/tests/generate-release-manifest-test.sh
-  scripts/tests/setup-update-hosting-test.sh
-  scripts/tests/publish-update-test.sh
-  scripts/tests/publish-release-test.sh
-  scripts/tests/dispatch-homebrew-update-test.sh
-  scripts/tests/release-workflow-test.sh
-  scripts/tests/plan-release-test.sh
-  scripts/tests/prepare-pr-version-test.sh
-  scripts/tests/ci-workflow-test.sh
-  scripts/tests/automatic-release-workflow-test.sh
-]
-ci_contracts = ci_steps.fetch("Run release contract tests")
-assert(ci_contracts["shell"] == "bash", "CI contract tests must explicitly use bash")
-contract_source = ci_contracts.fetch("run")
-assert(contract_source.include?("set -euo pipefail"), "CI contract loop must fail closed")
-assert(contract_source.scan(%r{scripts/tests/[a-z0-9-]+-test\.sh}) == expected_contract_tests, "CI must run the exact release contract suite")
-assert(contract_source.include?('bash "$test_script"'), "CI must execute every listed contract test with bash")
-
-swift_test = ci_steps.fetch("Run Swift tests")
-assert(swift_test == { "name" => "Run Swift tests", "shell" => "bash", "run" => "swift test" }, "CI Swift test command must be exact")
-
-build = ci_steps.fetch("Build unsigned Debug app")
-assert(build["shell"] == "bash", "CI build must explicitly use bash")
-build_source = build.fetch("run")
-assert(build_source.include?("set -euo pipefail"), "CI build must fail closed")
-assert(build_source.include?("xcodebuild"), "CI build must invoke xcodebuild")
-assert(build_source.include?("-project SwitchTab.xcodeproj"), "CI build must use SwitchTab.xcodeproj")
-assert(build_source.include?("-scheme SwitchTab"), "CI build must use the SwitchTab scheme")
-assert(build_source.include?("-configuration Debug"), "CI build must use Debug configuration")
-assert(build_source.include?("-destination 'platform=macOS,arch=arm64'"), "CI build must target macOS arm64")
-assert(build_source.include?("CODE_SIGNING_ALLOWED=NO"), "CI build must disable code signing")
-
-assert_sha_pinned_actions(ci, [APP_TOKEN_ACTION, CHECKOUT_ACTION, CHECKOUT_ACTION, SETUP_NODE_ACTION], "CI")
-assert_no_release_secrets(ci_source, "CI", allowed: ["VERSION_GITHUB_APP_PRIVATE_KEY"])
 
 assert(automatic["name"] == "Automatic Release", "main workflow name must be Automatic Release")
 assert(automatic.fetch("on") == { "push" => { "branches" => ["main"] } }, "automatic release must run only for pushes to main")
 expected_permissions = { "contents" => "read", "actions" => "write" }
-assert(automatic["permissions"] == expected_permissions, "automatic release GITHUB_TOKEN must be read-only for contents")
+assert(automatic["permissions"] == { "contents" => "read" }, "automatic release GITHUB_TOKEN must be read-only for contents")
 assert(automatic["concurrency"] == {
   "group" => "switchtab-automatic-release",
   "cancel-in-progress" => false,
   "queue" => "max"
 }, "automatic release must use a fixed serialized, non-cancelling max queue")
-assert(automatic.fetch("jobs").keys == ["release"], "automatic release must contain only the release job")
+assert(automatic.fetch("jobs").keys == %w[plan release], "automatic release must plan before accessing its Environment")
 
+plan_job = automatic.fetch("jobs").fetch("plan")
+assert(!plan_job.key?("environment") && !plan_job.key?("permissions"), "planning must inherit the read-only token without an Environment")
+assert(plan_job.fetch("outputs") == { "release" => "${{ steps.release-plan.outputs.release }}", "tag" => "${{ steps.release-plan.outputs.tag }}" }, "planning must expose only release and tag")
 automatic_job = automatic.fetch("jobs").fetch("release")
+assert(automatic_job["needs"] == "plan" && automatic_job["if"] == RELEASE_CONDITION, "only a release-relevant protected main commit may tag")
+assert(automatic_job["environment"] == "release", "the tagger must use the protected release Environment")
 assert(automatic_job["runs-on"] == "ubuntu-latest", "automatic release must use ubuntu-latest")
 assert(automatic_job["permissions"] == expected_permissions, "automatic release job permissions must be exact")
 assert(automatic_job["timeout-minutes"].is_a?(Integer) && automatic_job["timeout-minutes"].between?(1, 15), "automatic release timeout must be bounded")
 
+plan_steps = steps_by_name(plan_job, "release planning")
+assert(plan_steps.keys == ["Checkout pushed commit", "Verify pushed commit", "Plan release"], "planning must remain isolated")
 automatic_names = automatic_job.fetch("steps").map { |step| step["name"] }
 assert(automatic_names == [
-  "Checkout pushed commit",
-  "Verify pushed commit",
-  "Plan release",
   "Create tagging GitHub App token",
   "Checkout for tag publication",
   "Fetch tags",
@@ -188,7 +97,7 @@ assert(automatic_names == [
 ], "automatic release semantic step list must be exact")
 automatic_steps = steps_by_name(automatic_job, "automatic release")
 
-automatic_checkout = automatic_steps.fetch("Checkout pushed commit")
+automatic_checkout = plan_steps.fetch("Checkout pushed commit")
 assert(automatic_checkout["uses"] == CHECKOUT_ACTION, "automatic release checkout must use the existing reviewed SHA")
 assert(automatic_checkout["with"] == {
   "ref" => "${{ github.sha }}",
@@ -200,8 +109,8 @@ assert(automatic_checkout["with"] == {
 tag_token = automatic_steps.fetch("Create tagging GitHub App token")
 assert(tag_token["id"] == "tag-token" && tag_token["uses"] == APP_TOKEN_ACTION, "tagging must use the pinned App token action")
 assert(tag_token["with"] == {
-  "app-id" => "${{ vars.VERSION_GITHUB_APP_ID }}",
-  "private-key" => "${{ secrets.VERSION_GITHUB_APP_PRIVATE_KEY }}",
+  "app-id" => "${{ vars.TAP_GITHUB_APP_ID }}",
+  "private-key" => "${{ secrets.TAP_GITHUB_APP_PRIVATE_KEY }}",
   "owner" => "sonim1",
   "repositories" => "switchtab",
   "permission-contents" => "write"
@@ -214,14 +123,14 @@ assert(tag_checkout["uses"] == CHECKOUT_ACTION && tag_checkout["with"] == {
   "token" => "${{ steps.tag-token.outputs.token }}"
 }, "tag publication must use the App token at the exact verified commit")
 
-verify = automatic_steps.fetch("Verify pushed commit")
+verify = plan_steps.fetch("Verify pushed commit")
 assert(verify["shell"] == "bash", "pushed-commit verification must explicitly use bash")
 assert(verify["env"] == { "EXPECTED_SHA" => "${{ github.sha }}" }, "pushed-commit verification must receive github.sha")
 verify_source = verify.fetch("run")
 assert(verify_source.include?('head_commit="$(git rev-parse HEAD)"'), "pushed-commit verification must resolve HEAD")
 assert(verify_source.include?('[[ "$head_commit" != "$EXPECTED_SHA" ]]'), "pushed-commit verification must fail closed on mismatch")
 
-automatic_plan = automatic_steps.fetch("Plan release")
+automatic_plan = plan_steps.fetch("Plan release")
 assert(automatic_plan["id"] == "release-plan", "automatic planner must expose release-plan outputs")
 assert(automatic_plan["shell"] == "bash", "automatic planner must explicitly use bash")
 assert(automatic_plan["env"] == {
@@ -232,7 +141,7 @@ assert(automatic_plan["run"] == 'scripts/plan-release.sh "$BASE_SHA" "$HEAD_SHA"
 
 %w[Create\ tagging\ GitHub\ App\ token Checkout\ for\ tag\ publication Fetch\ tags Create\ or\ verify\ annotated\ release\ tag].each do |step_name|
   step = automatic_steps.fetch(step_name)
-  assert(step["if"] == RELEASE_CONDITION, "#{step_name} must run only for release=true")
+  assert(!step.key?("if"), "#{step_name} must always run inside the gated release job")
   assert(!step.key?("continue-on-error"), "#{step_name} must fail the job on error")
 end
 
@@ -244,7 +153,7 @@ tag_step = automatic_steps.fetch("Create or verify annotated release tag")
 assert(tag_step["id"] == "tag", "tag step must expose whether it created a new tag")
 assert(tag_step["shell"] == "bash", "tag step must explicitly use bash")
 assert(tag_step["env"] == {
-  "RELEASE_TAG" => "${{ steps.release-plan.outputs.tag }}",
+  "RELEASE_TAG" => "${{ needs.plan.outputs.tag }}",
   "EXPECTED_SHA" => "${{ github.sha }}"
 }, "tag step must use only the planned tag and exact pushed SHA")
 tag_source = tag_step.fetch("run")
@@ -267,12 +176,12 @@ assert(!dispatch.key?("continue-on-error"), "recovery dispatch must fail on erro
 assert(dispatch["shell"] == "bash", "release dispatch must explicitly use bash")
 assert(dispatch["env"] == {
   "GH_TOKEN" => "${{ github.token }}",
-  "RELEASE_TAG" => "${{ steps.release-plan.outputs.tag }}"
+  "RELEASE_TAG" => "${{ needs.plan.outputs.tag }}"
 }, "release dispatch must use only github.token and the planned tag")
 assert(dispatch["run"] == 'gh workflow run release.yml --ref "$RELEASE_TAG" -f tag="$RELEASE_TAG"', "release workflow and source must both resolve through the planned tag")
 
 assert_sha_pinned_actions(automatic, [CHECKOUT_ACTION, APP_TOKEN_ACTION, CHECKOUT_ACTION], "automatic release")
-assert_no_release_secrets(automatic_source, "automatic release", allowed: ["VERSION_GITHUB_APP_PRIVATE_KEY"])
+assert_no_release_secrets(automatic_source, "automatic release", allowed: ["TAP_GITHUB_APP_PRIVATE_KEY"])
 assert(!automatic_source.include?("refs/heads/main:refs/tags"), "automatic release must not turn the main branch into a tag ref")
 RUBY
 

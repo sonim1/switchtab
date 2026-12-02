@@ -192,6 +192,15 @@ cat > "$output" <<EOF_XML
 EOF_XML
 EOF
 
+cat > "$BIN_DIR/sign_update" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$1" == --account && "$2" == ed25519 || "$1" == --ed-key-file && "$2" == - && -n "$(cat)" ]]
+[[ "$3" == --verify && "$4" == */appcast.xml ]]
+printf 'verify feed\n' >> "$TOOL_LOG"
+exit "${FAKE_VERIFY_EXIT:-0}"
+EOF
+
 chmod +x "$BIN_DIR"/*
 
 run_script() {
@@ -249,6 +258,7 @@ assert_status 0
 [[ -f "$UPDATE_DIR/$EXPECTED_DMG" ]] || fail "versioned DMG was not generated"
 [[ -f "$UPDATE_DIR/$EXPECTED_DMG.sha256" ]] || fail "versioned checksum was not generated"
 [[ -f "$UPDATE_DIR/appcast.xml" ]] || fail "appcast was not generated"
+grep -Fxq 'verify feed' "$TOOL_LOG" || fail "feed signature was not verified"
 assert_no_finalization_temps
 grep -Fq "  $EXPECTED_DMG" "$UPDATE_DIR/$EXPECTED_DMG.sha256" || fail "staged checksum does not use basename"
 grep -Fq "https://updates.test.example/$EXPECTED_DMG" "$UPDATE_DIR/appcast.xml" || fail "appcast has wrong enclosure URL"
@@ -284,6 +294,13 @@ if [[ "$output" == *"$PRIVATE_KEY"* || "$output" == *'legacy-sentinel'* ]] || \
     fail "private key or legacy sentinel was exposed under bash -x"
 fi
 unset SPARKLE_PRIVATE_ED_KEY PRIVATE_ED_KEY TRACE_MODE
+
+rm -rf "$UPDATE_DIR"
+export FAKE_VERIFY_EXIT=23
+run_script
+assert_status 23
+assert_no_published_outputs
+unset FAKE_VERIFY_EXIT
 
 printf 'corrupted dmg\n' > "$RELEASE_DIR/SwitchTab.dmg"
 rm -rf "$UPDATE_DIR"

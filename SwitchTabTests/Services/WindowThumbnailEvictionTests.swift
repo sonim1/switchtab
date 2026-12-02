@@ -79,6 +79,52 @@ final class WindowThumbnailEvictionTests: XCTestCase {
         XCTAssertNotNil(store.image(for: windows[0].id))
     }
 
+    func testFailedRefreshClearsPreviouslyDecodedPreview() async {
+        let window = makeWindow(7)
+        let store = WindowThumbnailStore()
+        let capturer = EvictionTestCapturer()
+        let loader = WindowThumbnailLoader(store: store, capturer: capturer)
+        loader.refresh(windows: [window], permissionState: grantedPermissions)
+        await loader.waitForCurrentRefresh()
+        XCTAssertNotNil(store.image(for: window.id))
+
+        capturer.failedWindowIDs.insert(window.id)
+        loader.beginRefresh(permissionState: grantedPermissions, preservingCachedThumbnails: true)
+        loader.requestThumbnail(for: window, priority: .visible)
+        await loader.waitForCurrentRefresh()
+        XCTAssertEqual(store.previewState(for: window.id), .unavailable)
+        XCTAssertNil(store.image(for: window.id))
+    }
+
+    func testRetainedPreviewsRequireCurrentWindowIdentityAndTitleBeforeRendering() async {
+        let originals = (1...5).map(makeWindow)
+        let store = WindowThumbnailStore()
+        let capturer = EvictionTestCapturer()
+        let loader = WindowThumbnailLoader(store: store, capturer: capturer)
+        loader.refresh(windows: originals, permissionState: grantedPermissions)
+        await loader.waitForCurrentRefresh()
+        XCTAssertTrue(originals.allSatisfy { store.image(for: $0.id) != nil })
+
+        let windows = [
+            makeWindow(1),
+            WindowItem(windowIdentifier: 2, ownerProcessIdentifier: 42, ownerName: "Fixture", title: "Another document",
+                       screenCaptureIdentifier: 2, isMinimized: false, availability: .available),
+            WindowItem(windowIdentifier: 3, ownerProcessIdentifier: 42, ownerName: "Fixture", title: "Window 3",
+                       screenCaptureIdentifier: 3, isMinimized: true, availability: .minimized),
+            WindowItem(windowIdentifier: 4, ownerProcessIdentifier: 42, ownerName: "Fixture", title: "Window 4",
+                       isMinimized: false, availability: .available),
+            WindowItem(windowIdentifier: 5, ownerProcessIdentifier: 42, ownerName: "Fixture", title: "Window 5",
+                       screenCaptureIdentifier: 900, isMinimized: false, availability: .available)
+        ]
+        loader.cancel(preservingCachedThumbnails: true)
+        loader.beginRefresh(permissionState: grantedPermissions, preservingCachedThumbnails: true, windows: windows)
+
+        XCTAssertEqual(store.cachedKeys, [originals[0].id])
+        XCTAssertNotNil(store.image(for: originals[0].id))
+        XCTAssertTrue(windows.dropFirst().allSatisfy { store.image(for: $0.id) == nil })
+        XCTAssertEqual(capturer.capturedWindowIDs.count, originals.count)
+    }
+
     private var grantedPermissions: PermissionState {
         PermissionState(accessibility: .granted, screenRecording: .granted)
     }

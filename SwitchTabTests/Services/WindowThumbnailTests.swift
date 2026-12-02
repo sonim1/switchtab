@@ -47,6 +47,7 @@ enum WindowThumbnailTests {
         try await testThumbnailLoaderExactInvalidationBlocksActiveAndPendingLateResults()
         try await testThumbnailLoaderProcessInvalidationBlocksMatchingLateResults()
         try await testThumbnailLoaderClearsPreservedCacheWhenPreviewPermissionIsBlocked()
+        try await testObservedDenialDiscardsCachedAndInFlightPreviewsWithoutAnotherRefresh()
     }
 
     static func testCaptureViewportTracksOverlayScale() throws {
@@ -657,6 +658,27 @@ enum WindowThumbnailTests {
 
         try expectEqual(store.cachedKeys, [])
         try expectEqual(capturer.requestedWindowIdentifiers, [])
+    }
+
+    @MainActor
+    static func testObservedDenialDiscardsCachedAndInFlightPreviewsWithoutAnotherRefresh() async throws {
+        let store = WindowThumbnailStore()
+        let capturer = PausingWindowThumbnailCapturer()
+        let loader = WindowThumbnailLoader(store: store, capturer: capturer)
+        let cached = makeWindow(7), pending = makeWindow(8)
+        let preview = WindowThumbnail(pngData: Data(base64Encoded: onePixelPNGBase64)!)
+        loader.beginRefresh(permissionState: PermissionState(accessibility: .granted, screenRecording: .granted))
+        store.setThumbnail(preview, for: cached)
+        try expectTrue(store.image(for: cached.id) != nil)
+        loader.requestThumbnail(for: pending, priority: .selected)
+        await capturer.waitUntilCaptureCount(1)
+
+        loader.discardPreviewsIfDenied(.missing)
+        capturer.resumeFirstCapture(with: preview)
+        await loader.waitForCurrentRefresh()
+        try expectEqual(store.cachedEntryCount, 0)
+        try expectEqual(store.image(for: cached.id), nil)
+        try expectEqual(store.previewState(for: pending.id), .permissionBlocked)
     }
 
     @MainActor

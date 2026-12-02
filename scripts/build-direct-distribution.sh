@@ -130,17 +130,16 @@ fi
 rm -rf "$WORKSPACE_DIR"
 mkdir -p "$WORKSPACE_DIR" "$DERIVED_DATA_DIR"
 
-rsync -a \
-    --exclude '.build' \
-    --exclude '.git' \
-    --exclude '.DS_Store' \
-    "$PROJECT_ROOT/" \
-    "$WORKSPACE_DIR/"
+git -C "$PROJECT_ROOT" ls-files -z -- SwitchTab SwitchTabTests SwitchTab.xcodeproj \
+    | rsync -a --from0 --files-from=- "$PROJECT_ROOT/" "$WORKSPACE_DIR/"
 
 DIRECT_INFO_PLIST="$WORKSPACE_DIR/SwitchTab/Resources/Info.direct.plist"
 cp "$WORKSPACE_DIR/SwitchTab/Resources/Info.plist" "$DIRECT_INFO_PLIST"
 /usr/bin/plutil -replace SUFeedURL -string "$SWITCHTAB_UPDATE_FEED_URL" "$DIRECT_INFO_PLIST"
 /usr/bin/plutil -replace SUPublicEDKey -string "$SPARKLE_PUBLIC_ED_KEY" "$DIRECT_INFO_PLIST"
+/usr/bin/plutil -replace SURequireSignedFeed -bool YES "$DIRECT_INFO_PLIST"
+/usr/bin/plutil -replace SUVerifyUpdateBeforeExtraction -bool YES "$DIRECT_INFO_PLIST"
+/usr/bin/plutil -replace SUSignedFeedFailureExpirationInterval -integer 0 "$DIRECT_INFO_PLIST"
 /usr/bin/plutil -replace SUEnableAutomaticChecks -bool NO "$DIRECT_INFO_PLIST"
 
 PBXPROJ_PATH="$WORKSPACE_DIR/SwitchTab.xcodeproj/project.pbxproj"

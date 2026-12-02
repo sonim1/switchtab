@@ -624,7 +624,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         cancelThumbnailLoadingIfNeeded(preservingCachedThumbnails: true)
-        let accessibilityState = permissionService.currentAccessibilityState()
+        let permissionState = currentPermissionState()
+        let accessibilityState = permissionState.accessibility
         debugLog("accessibility state=\(accessibilityState)")
         guard !accessibilityState.blocksCapability else {
             debugLog("accessibility missing; showing settings")
@@ -641,7 +642,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
 
-        let permissionState = permissionService.currentState(accessibility: accessibilityState)
         let accessibilityInterval = SwitcherPerformanceTrace.beginAccessibilityDiscovery()
         let discoveredWindows: [WindowItem]
         switch target {
@@ -696,7 +696,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         thumbnailLoader.beginRefresh(
             permissionState: permissionState,
             viewportPixelSize: viewportPixelSize,
-            preservingCachedThumbnails: true
+            preservingCachedThumbnails: true,
+            windows: windows
         )
         switchingFeedbackController.dismiss()
         overlayController.present(
@@ -770,6 +771,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
 
+        thumbnailLoader?.discardPreviewsIfDenied(permissionService.currentScreenRecordingState())
         let recentlyOrderedApplications = applicationRecencyStore.order(
             applicationProvider.runningApplications()
         ) { application in
@@ -1085,6 +1087,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
 
+            self.thumbnailLoader?.discardPreviewsIfDenied(self.permissionService.currentScreenRecordingState())
             self.shortcutRecordingHotkeyLifecycle.applicationDidBecomeActive(
                 configurations: self.shortcutStore.loadConfigurations()
             )
@@ -1216,7 +1219,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showSettingsWindowIfNeededOnLaunch() {
         guard ApplicationLaunchPresentationPolicy.shouldShowSettingsWindowOnLaunch(
             menuBarIconVisible: applicationSettingsStore.menuBarIconVisible,
-            permissionState: permissionService.currentState()
+            permissionState: currentPermissionState()
         ) else {
             return
         }
@@ -1232,11 +1235,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         lastExternalApplication = application
     }
 
+    private func currentPermissionState() -> PermissionState {
+        let state = permissionService.currentState()
+        thumbnailLoader?.discardPreviewsIfDenied(state.screenRecording)
+        return state
+    }
+
     private func refreshSwitchingGuide() {
         switchingPracticeModel.update(
             windowShortcut: hotkeyService.registeredSetting(for: .currentAppWindowSwitching),
             applicationShortcut: applicationHotkeyController.registeredShortcut,
-            permissionState: permissionService.currentState()
+            permissionState: currentPermissionState()
         )
     }
 

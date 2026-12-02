@@ -797,6 +797,8 @@ set -e
     fail "missing Developer ID was discovered only after xcodebuild started"
 
 PREPARE_ONLY_ROOT="$SIGNING_FIXTURE_ROOT/prepare-only"
+mkdir -p "$PREPARE_ONLY_ROOT/workspace"
+touch "$PREPARE_ONLY_ROOT/workspace/.env.release.local"
 PREPARE_ONLY_OUTPUT="$(
     CODESIGN_BIN="$SIGNING_BIN/codesign" \
     CODESIGN_LOG="$SIGNING_LOG" \
@@ -810,6 +812,14 @@ PREPARE_ONLY_OUTPUT="$(
 )"
 [[ "$PREPARE_ONLY_OUTPUT" == *"Prepared direct distribution workspace:"* ]] || \
     fail "prepare-only unexpectedly required a Developer ID identity: $PREPARE_ONLY_OUTPUT"
+[[ ! -e "$PREPARE_ONLY_ROOT/workspace/.env.release.local" && ! -e "$PREPARE_ONLY_ROOT/workspace/scripts" ]] || \
+    fail "prepared workspace contains files outside the build inputs"
+for key in SURequireSignedFeed SUVerifyUpdateBeforeExtraction; do
+    [[ "$(/usr/bin/plutil -extract "$key" raw -o - "$PREPARE_ONLY_ROOT/workspace/SwitchTab/Resources/Info.direct.plist")" == true ]] || \
+        fail "prepared app must enable $key"
+done
+[[ "$(/usr/bin/plutil -extract SUSignedFeedFailureExpirationInterval raw -o - "$PREPARE_ONLY_ROOT/workspace/SwitchTab/Resources/Info.direct.plist")" == 0 ]] || \
+    fail "signed feed failures should remain blocked"
 
 LOCAL_BUILD_ROOT="$SIGNING_FIXTURE_ROOT/local-build"
 : > "$SIGNING_LOG"
