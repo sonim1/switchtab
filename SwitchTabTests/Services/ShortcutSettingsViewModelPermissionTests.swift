@@ -8,7 +8,7 @@ enum ShortcutSettingsViewModelPermissionTests {
         try testViewModelRefreshesPermissionState()
         try testViewModelDoesNotPublishUnchangedPermissionState()
         try testPermissionSummaryReportsReadyWhenAllPermissionsGranted()
-        try testPermissionSummaryCountsMissingPermissions()
+        try testPermissionSummarySeparatesRequiredAndOptionalAccess()
         try testPermissionSummaryOnlyShowsStatusPillWhenActionIsNeeded()
     }
 
@@ -58,13 +58,13 @@ enum ShortcutSettingsViewModelPermissionTests {
         try expectEqual(summary.isReady, true)
     }
 
-    static func testPermissionSummaryCountsMissingPermissions() throws {
+    static func testPermissionSummarySeparatesRequiredAndOptionalAccess() throws {
         let summary = SettingsPermissionSummary(
             permissionState: PermissionState(accessibility: .missing, screenRecording: .missing)
         )
 
-        try expectEqual(summary.title, "Needs 2 permissions")
-        try expectEqual(summary.detail, "Focus and previews need access.")
+        try expectEqual(summary.title, "Accessibility required")
+        try expectEqual(summary.detail, "Screen Recording is optional for previews.")
         try expectEqual(summary.symbolName, "exclamationmark.triangle.fill")
         try expectEqual(summary.isReady, false)
     }
@@ -98,6 +98,7 @@ final class OptionalPreviewPermissionSummaryTests: XCTestCase {
         XCTAssertTrue(state.blocksWindowPreviews)
         XCTAssertEqual(summary.title, "Previews off")
         XCTAssertEqual(summary.detail, "Window switching is available.")
+        XCTAssertEqual(summary.symbolName, "info.circle")
         XCTAssertTrue(summary.showsStatusPill)
     }
 }

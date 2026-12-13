@@ -10,7 +10,7 @@
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="SwitchTab">
     <meta property="og:title" content="How to Switch Between Apps and Windows on Mac">
-    <meta property="og:description" content="Native Mac shortcuts first. Window previews and a continuous app-to-window flow when you need them.">
+    <meta property="og:description" content="Use Command-Tab to switch apps and Command-Backtick to switch windows. See how to pick a window before releasing Command.">
     <meta property="og:url" content="https://switchtab.royjen.com/guides/switch-windows-on-mac/">
     <meta property="og:image" content="https://switchtab.royjen.com/social-card.png">
     <meta property="og:image:alt" content="SwitchTab switching from macOS apps to a selected window">
@@ -26,7 +26,7 @@
         "@context": "https://schema.org",
         "@type": "TechArticle",
         "headline": "How to Switch Between Apps and Windows on Mac",
-        "description": "A guide to native Mac switching shortcuts and SwitchTab's app-to-window switching flow.",
+        "description": "How to use Mac keyboard shortcuts and choose a window by title or preview with SwitchTab.",
         "inLanguage": "en",
         "mainEntityOfPage": "https://switchtab.royjen.com/guides/switch-windows-on-mac/",
         "image": "https://switchtab.royjen.com/social-card.png",
@@ -42,91 +42,99 @@
         <span>SwitchTab</span>
       </a>
       <nav class="header-nav" aria-label="Primary navigation">
-        <a class="button button--small button--light" href="/#install">Install SwitchTab</a>
+        <a class="button button--small button--light" href="#install">Install</a>
       </nav>
     </header>
     <main class="guide shell" id="main">
       <article aria-labelledby="guide-title">
         <header>
-          <p class="eyebrow">The SwitchTab guide</p>
           <h1 id="guide-title">How to switch between apps and windows on Mac</h1>
-          <p>Use <kbd>Command</kbd> + <kbd>Tab</kbd> to switch apps. Use <kbd>Command</kbd> + <kbd>`</kbd> (backtick) to switch windows in the app you are using. The difference matters when one app has several open windows.</p>
-          <p>For example, Safari is one app, but two separate Safari windows are two destinations. Command-Tab selects Safari; the window shortcut moves between its windows. Browser tabs are a separate level of navigation.</p>
+          <p>Use Command-Tab to switch to Safari, then Command-Backtick to move between its windows.</p>
         </header>
         <nav class="guide-toc" aria-label="On this page">
           <ul>
-            <li><a href="#native-shortcuts">Mac's built-in switching shortcuts</a></li>
-            <li><a href="#window-previews">When a window switcher helps</a></li>
-            <li><a href="#switchtab-flow">Switch from an app to a specific window</a></li>
-            <li><a href="#troubleshooting">If a shortcut or preview does not work</a></li>
-            <li><a href="#install">Install SwitchTab</a></li>
+            <li><a href="#native-shortcuts">Mac shortcuts</a></li>
+            <li><a href="#window-previews">Previews</a></li>
+            <li><a href="#switchtab-flow">Steps</a></li>
+            <li><a href="#troubleshooting">Troubleshooting</a></li>
+            <li><a href="#install">Install</a></li>
           </ul>
         </nav>
         <section id="native-shortcuts" aria-labelledby="native-title">
-          <h2 id="native-title">Mac's built-in switching shortcuts</h2>
-          <table>
-            <caption>App switching and window switching are different actions.</caption>
-            <thead><tr><th scope="col">Shortcut</th><th scope="col">What it selects</th></tr></thead>
+          <h2 id="native-title">Built-in Mac shortcuts</h2>
+          <table aria-labelledby="native-title">
+            <thead><tr><th scope="col">Shortcut</th><th scope="col">Action</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Command + Tab</th><td>A different open app. Hold Command and tap Tab until the app you want is selected.</td></tr>
-              <tr><th scope="row">Command + Shift + Tab</th><td>The previous app in the app switcher.</td></tr>
-              <tr><th scope="row">Command + `</th><td>Another window in the current app. The ` symbol is the grave accent, also called backtick.</td></tr>
+              <tr>
+                <th scope="row" aria-label="Command-Tab"><kbd>⌘</kbd> <kbd>Tab</kbd></th>
+                <td>Hold Command and tap Tab to choose an app. Release to switch.</td>
+              </tr>
+              <tr>
+                <th scope="row" aria-label="Command-Shift-Tab"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Tab</kbd></th>
+                <td>Add Shift to go back one app.</td>
+              </tr>
+              <tr>
+                <th scope="row" aria-label="Command-Backtick"><kbd>⌘</kbd> <kbd>`</kbd></th>
+                <td>Switch windows in the current app.</td>
+              </tr>
             </tbody>
           </table>
-          <p>You do not need an extra app to use these shortcuts. Key placement and window-shortcut labels can vary with your keyboard layout. Check System Settings &gt; Keyboard &gt; Keyboard Shortcuts if your layout differs.</p>
-          <p>Apple documents the built-in behavior in <a href="https://support.apple.com/guide/mac-help/mchlb7beb9af/mac">See your open windows on Mac</a>.</p>
+          <p>The <kbd>`</kbd> key is called the backtick or grave accent. If your keyboard layout differs, check System Settings &gt; Keyboard &gt; Keyboard Shortcuts or <a href="https://support.apple.com/guide/mac-help/mchlb7beb9af/mac">Apple’s guide to open windows</a>.</p>
         </section>
         <section id="window-previews" aria-labelledby="previews-title">
-          <h2 id="previews-title">When a macOS window switcher helps</h2>
-          <p>Built-in app switching works well when choosing an app is enough. If you keep several documents or windows in the same app, a window list can help you choose the destination before bringing it forward.</p>
-          <p><a href="/">SwitchTab</a> is a free, open-source Command-Tab alternative for macOS 14 or later. It combines an app switcher with a current-app window switcher. Window titles identify each destination, and optional previews show its contents.</p>
-          <figure>
-            <img src="/demo/layer-app-switcher-curated.webp" alt="SwitchTab application switcher showing a row of application icons" width="1320" height="376" loading="lazy" decoding="async">
-            <figcaption>Application mode selects an app.</figcaption>
-          </figure>
-          <figure>
-            <img src="/demo/layer-window-switcher-curated.webp" alt="SwitchTab window switcher showing multiple window previews for the selected application" width="1610" height="708" loading="lazy" decoding="async">
-            <figcaption>Window mode lets you choose a specific window. These curated UI examples are also used in the homepage demo.</figcaption>
-          </figure>
-          <p>SwitchTab lists standard windows, including minimized ones. Selecting a minimized window restores it. Full-screen apps and other Spaces can limit which windows macOS makes available.</p>
+          <h2 id="previews-title">See the windows in an app</h2>
+          <p>With two files open in Preview, <a href="/">SwitchTab</a> lets you pick one by title or thumbnail before you release Command.</p>
+          <div class="guide-examples">
+            <figure>
+              <img src="/demo/layer-app-switcher-curated.webp" alt="Preview selected between Notes and Safari, with a window count of two" width="1320" height="376" loading="lazy" decoding="async">
+              <figcaption>Preview has two open windows.</figcaption>
+            </figure>
+            <figure>
+              <img src="/demo/layer-window-switcher-curated.webp" alt="Two Preview windows with switch-faster.png selected beside flow-context.png" width="1610" height="708" loading="lazy" decoding="async">
+              <figcaption>The blue outline marks the selected file.</figcaption>
+            </figure>
+          </div>
+          <p>Selecting a minimized window restores it. macOS may hide windows in other Spaces or full-screen apps.</p>
         </section>
         <section id="switchtab-flow" aria-labelledby="flow-title">
-          <h2 id="flow-title">Switch from an app to a specific window</h2>
-          <p>With both SwitchTab modes enabled and their default shortcuts registered:</p>
+          <h2 id="flow-title">Switch to a specific window</h2>
+          <p>These steps use <a href="/#how-it-works">SwitchTab’s default shortcuts</a> with both switchers enabled.</p>
           <ol>
-            <li>Hold Command and press Tab to open the application switcher.</li>
-            <li>Keep holding Command and tap Tab to highlight the app you want. Add Shift to move backward.</li>
-            <li>Still holding Command, press backtick (`) to show the highlighted app's windows.</li>
-            <li>Tap backtick to cycle windows, then release Command to focus the selected window.</li>
+            <li>Hold <kbd>Command</kbd> and tap <kbd>Tab</kbd> until you reach Preview.</li>
+            <li>Keep holding Command and tap the backtick key to cycle through Preview’s windows.</li>
+            <li>Release Command to bring the selected window forward, or press <kbd>Esc</kbd> first to cancel.</li>
           </ol>
-          <p>Press Escape before releasing Command to cancel. You can also click a destination to confirm it. To switch windows in the current app directly, start with Command-Backtick.</p>
-          <p><a href="/#how-it-works">Watch the app-to-window switching demo</a>.</p>
+          <p>Already in Preview? Start with Command-Backtick. You can also click any window in the switcher to select it.</p>
+          <a href="/#demo">Watch the switching demo</a>
         </section>
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">
-          <h2 id="troubleshooting-title">If a shortcut or preview does not work</h2>
+          <h2 id="troubleshooting-title">Troubleshooting</h2>
           <h3>Command-Tab still opens the macOS switcher</h3>
-          <p>Check that application switching is enabled in SwitchTab's shortcut settings and that Accessibility permission is granted. Upgrades can preserve an earlier disabled setting. If interception cannot be installed, SwitchTab leaves the native shortcut working and shows registration guidance.</p>
-          <h3>Command-Backtick cannot be registered</h3>
-          <p>macOS can reserve this shortcut. SwitchTab can use Option-Control-Backtick as a fallback, or you can choose another shortcut in Settings. The steps above describe the default key assignments.</p>
+          <p>Allow Accessibility for SwitchTab. In SwitchTab Settings &gt; Shortcuts, turn on Application Switching and check for shortcut conflicts.</p>
+          <h3>Command-Backtick is unavailable</h3>
+          <p>macOS can reserve this shortcut. Open How to Use from the menu bar to see whether SwitchTab is using Option-Control-Backtick. You can change it in Settings &gt; Shortcuts.</p>
           <h3>Window previews are missing</h3>
-          <p>Screen Recording permission is optional and enables previews. Without it, switching still works with window titles and placeholders. Accessibility permission is required to discover and focus windows. An individual preview can also be unavailable even when permission is granted.</p>
-          <h3>How do I get the native switcher back?</h3>
-          <p>Disable application switching in SwitchTab's settings or quit SwitchTab. Command-Tab returns to macOS.</p>
+          <p>Allow Screen Recording to see previews. You can still switch by title without it. Some windows may have no preview even with permission.</p>
+          <h3>How do I get the macOS switcher back?</h3>
+          <p>Turn off Application Switching in SwitchTab Settings &gt; Shortcuts, or quit SwitchTab.</p>
         </section>
         <section id="install" aria-labelledby="install-title">
           <h2 id="install-title">Install SwitchTab</h2>
-          <p>Current SwitchTab downloads require an Apple silicon Mac running macOS 14 or later. It is free, with no account, ads, subscription, or paid feature tier.</p>
-          <p>If you already use <a href="https://brew.sh/">Homebrew</a>, run:</p>
+          <p>SwitchTab is free and open source. It requires an Apple silicon Mac running macOS 14 or later.</p>
+          <p class="guide-download"><a class="button button--primary" href="/download/">Download for Mac</a> <a href="https://github.com/sonim1/switchtab/releases/latest">Get the DMG on GitHub</a></p>
+          <p>Open the DMG and drag SwitchTab into Applications. Launch it and allow Accessibility so it can find and focus windows.</p>
+          <h3>Using Homebrew</h3>
           <pre><code>brew install --cask sonim1/tap/switchtab</code></pre>
-          <p>Otherwise, download the signed and notarized DMG, open it, and drag SwitchTab to Applications. Open the app and follow its permission guidance.</p>
-          <p><a class="button button--primary" href="https://github.com/sonim1/switchtab/releases/latest">Download SwitchTab for Mac</a></p>
-          <p>Developers can find the code and build instructions in the <a href="https://github.com/sonim1/switchtab">SwitchTab GitHub repository</a>.</p>
+          <a href="https://github.com/sonim1/switchtab#quick-start">Build from source</a>
         </section>
       </article>
     </main>
     <footer class="site-footer shell">
-      <a class="brand brand--footer" href="/">SwitchTab home</a>
-      <p class="footer-note">By <a href="https://royjen.com/">Royjen</a> · <a href="https://royjen.com/privacy/">Website privacy</a></p>
+      <a class="brand brand--footer" href="/">
+        <img src="/AppIcon-256.png" alt="" width="24" height="24">
+        <span>SwitchTab</span>
+      </a>
+      <p class="footer-note">By <a href="https://royjen.com/">Royjen</a> · <a href="https://github.com/sonim1/switchtab">GitHub</a> · <a href="https://royjen.com/privacy/">Website privacy</a></p>
     </footer>
   </body>
 </html>

@@ -75,7 +75,8 @@ assert "aggregateRating" not in app
 assert "review" not in app
 PY
 grep -q 'id="how-it-works"' "$page"
-grep -q 'class="demo-reel"' "$page"
+grep -q '<figure class="demo-reel" id="demo"' "$page"
+grep -q 'href="/#demo"' docs/guides/switch-windows-on-mac/index.html
 grep -q 'class="demo-menubar"' "$page"
 grep -q 'class="demo-menubar__app demo-menubar__app--notes">Notes' "$page"
 grep -q 'class="demo-menubar__app demo-menubar__app--preview">Preview' "$page"
@@ -222,9 +223,9 @@ grep -q 'animation-play-state: paused' "$style"
 grep -q '.demo-scene { position: absolute; inset: 0; }' "$style"
 grep -q '.demo-desktop { position: absolute; inset: 0; z-index: 0;' "$style"
 grep -q '.demo-layer { position: absolute; display: block; height: auto; max-width: none;' "$style"
-grep -q '.demo-hud { position: absolute; left: 50%; right: auto; bottom: 24px; z-index: 8;' "$style"
+grep -q '.demo-hud { position: absolute; left: 50%; bottom: 5%; z-index: 8;' "$style"
 grep -q '.demo-layer--app-switcher { top: 50%; left: 50%; z-index: 6; width: 48%; opacity: 0; transform: translate(-50%, -50%); animation: demo-app-overlay var(--demo-cycle) var(--demo-ease) infinite; }' "$style"
-grep -q '.demo-layer--window-switcher { top: 50%; left: 50%; z-index: 6; width: 48%; opacity: 0; transform: translate(-50%, -50%); animation: demo-window-overlay var(--demo-cycle) var(--demo-ease) infinite; }' "$style"
+grep -q '.demo-layer--window-switcher { top: 46%; left: 50%; z-index: 6; width: 60%; opacity: 0; transform: translate(-50%, -50%); animation: demo-window-overlay var(--demo-cycle) var(--demo-ease) infinite; }' "$style"
 grep -q '.demo-layer--preview-final { top: 8%; left: 27%; z-index: 5; width: 62%; opacity: 0; animation: demo-preview-final var(--demo-cycle) var(--demo-ease) infinite; }' "$style"
 grep -q '.demo-hud--apps { animation: demo-hud-apps var(--demo-cycle) var(--demo-ease) infinite; }' "$style"
 grep -q '.demo-hud--windows { animation: demo-hud-windows var(--demo-cycle) var(--demo-ease) infinite; }' "$style"
@@ -252,10 +253,8 @@ grep -q '.demo-motion-toggle:checked ~ .demo-window .demo-key::before' "$style"
 grep -q '.demo-key--held::before { opacity: 1; }' "$style"
 test "$(grep -o 'class="demo-key demo-key--held"' "$page" | wc -l | tr -d ' ')" = 2
 grep -q 'box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34)' "$style"
-grep -q 'left: 50%; right: auto; bottom: 24px' "$style"
-grep -q 'min-width: 220px' "$style"
-grep -q 'font-size: 18px' "$style"
-grep -q '.demo-layer--window-switcher { width: 68%; }' "$style"
+grep -q '.demo-layer--window-switcher { top: 41%; width: 68%; }' "$style"
+grep -q '.demo-hud { bottom: 4%; padding: 5px 8px; }' "$style"
 grep -q '.demo-layer--app-switcher { width: 48%; }' "$style"
 grep -q 'prefers-reduced-motion: reduce' "$style"
 grep -q '.demo-layer--window-switcher { opacity: 1; transform: translate(-50%, -50%); }' "$style"
@@ -356,7 +355,7 @@ for selector in ('.demo-motion-control', '.demo-hud small'):
     assert not match or 'font-size:' not in match.group(1), selector
 assert declarations('.demo-reel')['--demo-menu-type'] == '9px'
 disclosure = declarations('.agent-install')
-assert disclosure['margin-top'] == '16px' and disclosure['padding'] == '24px'
+assert disclosure['margin-top'] == '16px' and disclosure['padding'] == '10px 0'
 assert declarations('.agent-install summary')['min-height'] == '44px'
 assert declarations('.agent-install summary')['font-size'] == 'var(--type-control)'
 textarea = declarations('.agent-install textarea')
@@ -383,7 +382,10 @@ assert len(tracks) == 2 and [minimum.strip() for minimum, _ in tracks] == ['0', 
 assert '--radius-lg: 24px;' in css
 assert '--radius-md: 16px;' in css
 assert not re.search(r'^\s*--(?:purple|green|amber)\s*:', css, re.MULTILINE)
-assert declarations('.demo-window')['transform'].startswith('perspective(')
+assert declarations('.demo-window').get('transform', 'none') == 'none'
+assert declarations('.demo-hud small')['white-space'] == 'nowrap'
+assert declarations('.hero h1 kbd')['font-size'].endswith('em')
+assert declarations('.source-command code')['user-select'] == 'all'
 assert '<ol class="switch-steps"' in html
 assert declarations('.answer-list summary:focus-visible')['outline']
 mobile = re.search(r'@media\s*\(max-width:\s*930px\)\s*\{.*?\.hero\s*\{([^}]*)\}', css, re.DOTALL)

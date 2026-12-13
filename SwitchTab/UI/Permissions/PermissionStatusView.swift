@@ -13,57 +13,50 @@ public struct PermissionStatusView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(items, id: \.permissionName) { item in
+                if item.permissionName != items.first?.permissionName {
+                    Divider()
+                        .padding(.leading, 40)
+                }
+
                 HStack(spacing: 12) {
-                    Image(systemName: item.isGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(item.isGranted ? .green : .yellow)
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 26, height: 26)
+                    Image(systemName: item.settingsDestination == .accessibility ? "accessibility" : "rectangle.inset.filled")
+                        .foregroundStyle(.secondary)
+                        .font(.system(size: 16, weight: .medium))
+                        .frame(width: 28, height: 28)
                         .accessibilityHidden(true)
 
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(item.permissionName)
-                            .font(.body.weight(.semibold))
+                            .font(.body.weight(.medium))
 
-                        Text(item.detailText)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if !item.isGranted {
+                            Text(item.detailText)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .accessibilityElement(children: .combine)
 
                     Spacer(minLength: 12)
 
-                    if !item.isGranted {
-                        Button {
+                    if item.isGranted {
+                        Label("Enabled", systemImage: "checkmark")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Button(item.recoveryActionTitle) {
                             onOpenSettings(item.settingsDestination)
-                        } label: {
-                            Label(item.recoveryActionTitle, systemImage: "lock.open.fill")
-                                .labelStyle(.titleAndIcon)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+                        .tint(item.settingsDestination == .accessibility ? Color.accentColor : nil)
+                        .buttonStyle(.bordered)
                         .help(item.recoveryActionHelp)
                         .accessibilityLabel(Text(item.recoveryActionHelp))
-                    } else {
-                        Text("Enabled")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Color.green.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9)
-                .background(Color.primary.opacity(0.04))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(Color.primary.opacity(0.06))
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .padding(.vertical, 12)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(Text(item.permissionName))
             }

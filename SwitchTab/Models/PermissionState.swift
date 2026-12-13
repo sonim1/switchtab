@@ -80,14 +80,14 @@ public struct PermissionState: Equatable, Sendable {
     private static let accessibilityCopy = PermissionCopy(
         permissionName: "Accessibility",
         settingsDestination: .accessibility,
-        blockedCapability: "Window observation and focus changes are blocked.",
+        blockedCapability: "Allow SwitchTab to list and focus windows.",
         settingsStep: "Open System Settings > Privacy & Security > Accessibility and enable SwitchTab."
     )
 
     private static let screenRecordingCopy = PermissionCopy(
         permissionName: "Screen Recording",
         settingsDestination: .screenRecording,
-        blockedCapability: "Current window previews are blocked.",
+        blockedCapability: "Optional. Without previews, choose windows by title.",
         settingsStep: "Open System Settings > Privacy & Security > Screen Recording and enable SwitchTab."
     )
 
@@ -120,27 +120,24 @@ public struct SettingsPermissionSummary: Equatable, Sendable {
     }
 
     public init(permissionState: PermissionState) {
-        let missingCount = [
-            permissionState.blocksFocusChanges,
-            permissionState.blocksWindowPreviews
-        ].filter { $0 }.count
-
-        self.isReady = missingCount == 0
-        self.symbolName = isReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-
+        self.isReady = !permissionState.blocksFocusChanges && !permissionState.blocksWindowPreviews
         switch (permissionState.blocksFocusChanges, permissionState.blocksWindowPreviews) {
         case (false, false):
+            self.symbolName = "checkmark.circle.fill"
             self.title = "Ready"
             self.detail = "Focus and previews enabled."
         case (true, false):
-            self.title = "Needs Accessibility"
-            self.detail = "Focus needs access."
+            self.symbolName = "exclamationmark.triangle.fill"
+            self.title = "Accessibility required"
+            self.detail = "Allow access in Permissions to start switching."
         case (false, true):
+            self.symbolName = "info.circle"
             self.title = "Previews off"
             self.detail = "Window switching is available."
         case (true, true):
-            self.title = "Needs 2 permissions"
-            self.detail = "Focus and previews need access."
+            self.symbolName = "exclamationmark.triangle.fill"
+            self.title = "Accessibility required"
+            self.detail = "Screen Recording is optional for previews."
         }
     }
 }

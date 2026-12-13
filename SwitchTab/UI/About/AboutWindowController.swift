@@ -6,7 +6,7 @@ public extension Notification.Name {
 }
 
 public enum AboutWindowSizingPolicy {
-    public static let contentSize = NSSize(width: 760, height: 520)
+    public static let contentSize = NSSize(width: 460, height: 312)
 }
 
 @MainActor

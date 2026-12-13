@@ -35,7 +35,7 @@ public struct ShortcutSettingsView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            SettingsHeader(summary: SettingsPermissionSummary(permissionState: viewModel.permissionState))
+            SettingsHeader(permissionState: viewModel.permissionState)
 
             Picker("Settings section", selection: $selectedPanel) {
                 ForEach(SettingsPanel.allCases) { panel in
@@ -61,21 +61,13 @@ public struct ShortcutSettingsView: View {
                             .foregroundStyle(.red)
                     }
                 }
-                .padding(24)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 18)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
         .frame(width: 620, height: 500)
-        .background(
-            LinearGradient(
-                colors: [
-                    Color(nsColor: .windowBackgroundColor),
-                    Color(nsColor: .underPageBackgroundColor).opacity(0.72)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
+        .background(Color(nsColor: .windowBackgroundColor))
         .onAppear(perform: refreshPermissionStateAfterFirstAppear)
         .onReceive(Self.appDidBecomeActivePublisher) { _ in
             viewModel.refreshPermissionState()
@@ -148,71 +140,43 @@ private enum SettingsPanel: String, CaseIterable, Identifiable {
 }
 
 private struct SettingsHeader: View {
-    let summary: SettingsPermissionSummary
+    let permissionState: PermissionState
 
     var body: some View {
-        HStack(spacing: 14) {
+        let summary = SettingsPermissionSummary(permissionState: permissionState)
+        HStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 42, height: 42)
+                .frame(width: 36, height: 36)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text("SwitchTab")
-                    .font(.title2.weight(.semibold))
-                    .accessibilityHeading(.h1)
-
-                Text("Application and window switching.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .contain)
+            Text("SwitchTab")
+                .font(.title2.weight(.semibold))
+                .accessibilityHeading(.h1)
 
             Spacer(minLength: 20)
 
             if summary.showsStatusPill {
-                SettingsStatusPill(summary: summary)
-                    .layoutPriority(1)
+                HStack(spacing: 8) {
+                    Image(systemName: summary.symbolName)
+                        .foregroundStyle(permissionState.blocksFocusChanges ? Color.orange : Color.secondary)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(summary.title)
+                            .font(.callout.weight(.medium))
+                        Text(summary.detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
             }
         }
         .padding(.horizontal, 24)
-        .padding(.top, 22)
-        .padding(.bottom, 18)
+        .padding(.vertical, 14)
         .accessibilityElement(children: .contain)
-    }
-}
-
-private struct SettingsStatusPill: View {
-    let summary: SettingsPermissionSummary
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: summary.symbolName)
-                .foregroundStyle(summary.isReady ? .green : .yellow)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(summary.title)
-                    .font(.caption.weight(.semibold))
-
-                Text(summary.detail)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.86)
-            }
-        }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
-        .frame(minWidth: 228, alignment: .leading)
-        .background((summary.isReady ? Color.green : Color.yellow).opacity(0.12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke((summary.isReady ? Color.green : Color.yellow).opacity(0.22))
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -221,15 +185,10 @@ private struct GeneralSettingsPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SettingsSection(
-                title: "General",
-                subtitle: "Keep SwitchTab available without making it noisy.",
-                symbolName: "switch.2"
-            ) {
+            SettingsSection(title: "General") {
                 SettingsRow(
                     symbolName: "power",
-                    title: "Start at login",
-                    detail: "Open SwitchTab automatically after signing in."
+                    title: "Start at login"
                 ) {
                     Toggle(
                         "Start at login",
@@ -246,11 +205,10 @@ private struct GeneralSettingsPanel: View {
 
                 SettingsRow(
                     symbolName: "menubar.rectangle",
-                    title: "Menu bar icon",
-                    detail: "Show quick access in the macOS menu bar."
+                    title: "Show in menu bar"
                 ) {
                     Toggle(
-                        "Menu bar icon",
+                        "Show in menu bar",
                         isOn: Binding(
                             get: { viewModel.menuBarIconVisible },
                             set: { viewModel.setMenuBarIconVisible($0) }
@@ -263,9 +221,8 @@ private struct GeneralSettingsPanel: View {
                 SettingsDivider()
 
                 SettingsRow(
-                    symbolName: "rectangle.resize",
-                    title: "Overlay size",
-                    detail: "Drag to resize the switcher thumbnails."
+                    symbolName: "arrow.up.left.and.arrow.down.right",
+                    title: "Overlay size"
                 ) {
                     HStack(spacing: 10) {
                         Slider(
@@ -290,29 +247,21 @@ private struct GeneralSettingsPanel: View {
             }
 
             if viewModel.updateCheckingAvailable {
-                SettingsSection(
-                    title: "Updates",
-                    subtitle: "Keep direct-distribution builds current.",
-                    symbolName: "arrow.triangle.2.circlepath"
-                ) {
+                SettingsSection(title: "Updates") {
                     SettingsRow(
-                        symbolName: "shippingbox",
-                        title: "Version",
-                        detail: viewModel.currentVersionDisplay
+                        symbolName: "info.circle",
+                        title: "Version \(viewModel.currentVersionDisplay)"
                     ) {
-                        Button {
+                        Button("Check for Updates…") {
                             viewModel.checkForUpdates()
-                        } label: {
-                            Label("Check", systemImage: "arrow.triangle.2.circlepath")
                         }
                     }
 
                     SettingsDivider()
 
                     SettingsRow(
-                        symbolName: "sparkle.magnifyingglass",
-                        title: "Automatic checks",
-                        detail: "Look for updates in the background."
+                        symbolName: "arrow.triangle.2.circlepath",
+                        title: "Automatically check for updates"
                     ) {
                         Toggle(
                             "Automatically check for updates",
@@ -337,8 +286,7 @@ private struct ShortcutSettingsPanel: View {
     var body: some View {
         SettingsSection(
             title: "Shortcuts",
-            subtitle: "Configure window and application switching shortcuts.",
-            symbolName: "keyboard"
+            subtitle: "Click a shortcut, then press the new keys. Press Esc to cancel."
         ) {
             ForEach(SwitcherMode.allCases, id: \.rawValue) { mode in
                 ShortcutRecorderRow(
@@ -372,8 +320,7 @@ private struct PermissionsSettingsPanel: View {
     var body: some View {
         SettingsSection(
             title: "Permissions",
-            subtitle: "Accessibility enables focus. Screen Recording is optional and enables previews.",
-            symbolName: "lock.shield"
+            subtitle: "Switching requires Accessibility. Allow Screen Recording only if you want window previews."
         ) {
             PermissionStatusView(items: viewModel.permissionState.permissionStatusItems) { destination in
                 permissionRecoveryTask?.cancel()
@@ -391,44 +338,34 @@ private struct PermissionsSettingsPanel: View {
 
 struct SettingsSection<Content: View>: View {
     let title: String
-    let subtitle: String
-    let symbolName: String
+    var subtitle: String? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: symbolName)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .background(Color.primary.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.headline)
+                    .accessibilityHeading(.h2)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.headline.weight(.semibold))
-                        .accessibilityHeading(.h2)
-
+                if let subtitle {
                     Text(subtitle)
-                        .font(.caption)
+                        .font(.callout)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .accessibilityElement(children: .contain)
             }
 
             VStack(spacing: 0) {
                 content
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(Color.primary.opacity(0.045))
+            .padding(.vertical, 4)
+            .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.primary.opacity(0.06))
+                    .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .accessibilityElement(children: .contain)
     }
@@ -437,7 +374,6 @@ struct SettingsSection<Content: View>: View {
 private struct SettingsRow<Control: View>: View {
     let symbolName: String
     let title: String
-    let detail: String
     @ViewBuilder let control: Control
 
     var body: some View {
@@ -448,15 +384,8 @@ private struct SettingsRow<Control: View>: View {
                 .frame(width: 28, height: 28)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.body.weight(.medium))
-
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
+            Text(title)
+                .font(.body)
 
             Spacer(minLength: 16)
 
@@ -627,7 +556,7 @@ private struct ShortcutRecorderRow: View {
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: layout.rowHorizontalSpacing) {
-                Image(systemName: "keyboard")
+                Image(systemName: configuration.mode == .currentAppWindowSwitching ? "macwindow.on.rectangle" : "square.grid.2x2")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: layout.rowIconWidth, height: layout.rowIconWidth)
@@ -674,19 +603,18 @@ private struct ShortcutRecorderRow: View {
                     Button {
                         beginRecording()
                     } label: {
-                        Text(displayedShortcutText ?? "Recording...")
+                        Text(displayedShortcutText ?? "Recording…")
                             .font(.system(.body, design: .monospaced).weight(.semibold))
                             .lineLimit(layout.keycapLineLimit)
                             .minimumScaleFactor(layout.minimumScaleFactor)
                             .padding(.horizontal, layout.keycapHorizontalPadding)
                             .padding(.vertical, 7)
                             .frame(width: layout.keycapWidth)
-                            .background(Color.accentColor.opacity(isRecording ? 0.22 : 0.13))
+                            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(Color.accentColor.opacity(isRecording ? 0.38 : 0.18))
+                                RoundedRectangle(cornerRadius: 6)
+                                    .strokeBorder(isRecording ? Color.accentColor : Color(nsColor: .separatorColor))
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .disabled(isRecording)
                     .buttonStyle(.plain)
