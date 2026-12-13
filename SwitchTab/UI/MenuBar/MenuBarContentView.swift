@@ -88,6 +88,7 @@ public final class MenuBarStatusItemController: NSObject {
             button.image?.isTemplate = true
             button.imagePosition = .imageOnly
             button.toolTip = "SwitchTab"
+            button.setAccessibilityLabel("SwitchTab")
         }
         item.menu = makeMenu()
         statusItem = item
@@ -98,17 +99,17 @@ public final class MenuBarStatusItemController: NSObject {
         for item in MenuBarMenuModel.items(updateCheckingAvailable: updateChecker.isUpdateCheckingAvailable) {
             switch item {
             case .settings:
-                menu.addItem(menuItem(title: "Settings", action: #selector(showSettings)))
+                menu.addItem(menuItem(title: "Settings…", action: #selector(showSettings)))
             case .howToUse:
                 menu.addItem(menuItem(title: "How to Use", action: #selector(showSwitchingGuide)))
             case .checkForUpdates:
-                menu.addItem(menuItem(title: "Check for Updates...", action: #selector(checkForUpdates)))
+                menu.addItem(menuItem(title: "Check for Updates…", action: #selector(checkForUpdates)))
             case .separator:
                 menu.addItem(.separator())
             case .about:
                 menu.addItem(menuItem(title: "About SwitchTab", action: #selector(showAbout)))
             case .quit:
-                menu.addItem(menuItem(title: "Quit", action: #selector(quit)))
+                menu.addItem(menuItem(title: "Quit SwitchTab", action: #selector(quit)))
             }
         }
         return menu

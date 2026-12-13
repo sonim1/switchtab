@@ -10,7 +10,7 @@ Audience: Mac users comparing shortcuts, then deciding whether to install.
 
 Reuse `docs/landing.css` tokens: `--canvas` (#07080c), `--text` (#f5f6fa),
 `--text-soft` (#bec2cf), `--text-faint` (#a2a8b8), `--blue` (#6da8ff),
-`--line`, `--line-soft`, `--surface` and `--surface-soft`. No new palette.
+`--line`, `--line-soft` and `--surface-soft`. No new palette.
 
 ## 3. Typography
 
@@ -43,11 +43,11 @@ Installation commands wrap instead of clipping: min-width 0, white-space normal,
 overflow-wrap anywhere, with 12px vertical padding and a non-shrinking cask link.
 Agent installation uses native details/summary below the existing install panel,
 with closed/open/focus states, a labelled read-only textarea and a plain-text link.
-Use existing line/surface/radius tokens, 16px internal gaps and 24px padding.
+Use a single top rule, 16px internal gaps and 10px vertical padding.
 Textarea uses body-size monospace, 1.65 line height, full width, wrapping, a 16rem
 minimum height, and vertical resizing. It is manually selectable/copyable without
 JavaScript or clipboard permission. The prompt and README match the public text file.
-The hero places the free download, Apple silicon and macOS 14 requirements together.
+The hero pairs the Command and Tab keys with the free download, Apple silicon and macOS 14 requirements.
 The guide link sits beside the installation FAQ. The final installation section
 offers the direct DMG, the official GitHub release and the Homebrew command.
 
@@ -100,14 +100,14 @@ Contents links jump to headings; install links lead to the existing download flo
 
 ## 7. Depth & Surface
 
-Reuse existing dark background and blue atmosphere. Reading sections use simple
+Keep the canvas dark and reserve blue for actions and the demo. Reading sections use simple
 rules; commands use `--surface-soft`; UI images use `--radius-md`. No new decorative cards.
 
 ## 8. Accessibility Constraints & Accepted Debt
 
 Target AA text contrast, visible keyboard focus, logical heading order, descriptive
 image alt text and semantic table headers. At 320px, content must fit without clipping.
-Existing homepage styling is preserved; this task does not claim a full-site AA audit.
+The flat desktop frame keeps the preview text sharp. In narrow layouts the window chooser sits above the shortcut hint, with the hint on one line.
 
 Personas: phone readers, keyboard-only and motion-sensitive visitors, and local
 coding-agent users. Installation copy distinguishes terminal-capable local agents

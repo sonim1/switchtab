@@ -7,8 +7,8 @@ final class SwitchingFeedbackController {
 
         var message: String {
             switch self {
-            case .noWindows: "No windows to switch to. Open a window and try again."
-            case .practiceCompleted: "Practice complete. You switched to the selected window."
+            case .noWindows: "No windows to switch to. Open one and try again."
+            case .practiceCompleted: "Practice complete. You switched windows."
             }
         }
     }

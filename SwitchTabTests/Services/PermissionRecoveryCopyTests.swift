@@ -31,7 +31,7 @@ enum PermissionRecoveryCopyTests {
             throw TestFailure.failed("Expected permission status item")
         }
 
-        try expectTrue(item.detailText.contains("Window observation and focus changes are blocked."))
+        try expectTrue(item.detailText.contains("Allow SwitchTab to list and focus windows."))
         try expectTrue(item.detailText.contains("System Settings"))
     }
 

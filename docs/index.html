@@ -62,26 +62,26 @@
         <span>SwitchTab</span>
       </a>
       <nav class="header-nav" aria-label="Primary navigation">
-        <a class="nav-link" href="#how-it-works">How it works</a>
+        <a class="nav-link" href="#how-it-works">Shortcuts</a>
         <a class="nav-link" href="#quick-answers">FAQ</a>
-        <a class="button button--small button--light" href="/download/">Download <span aria-hidden="true">↓</span></a>
+        <a class="nav-link" href="/guides/switch-windows-on-mac/">Guide</a>
+        <a class="nav-link" href="https://github.com/sonim1/switchtab">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
     </header>
 
     <main>
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="eyebrow">Open-source Mac window switcher</p>
-          <h1 id="hero-title">Jump to the<br><em>right window.</em></h1>
-          <p class="hero-lede">Two files open in Preview? Choose the one you want while switching apps. Release Command to bring its window forward.</p>
+          <h1 id="hero-title" aria-label="Pick a window from Command-Tab">Pick a window<br>from <kbd>⌘</kbd> <kbd>Tab</kbd></h1>
+          <p class="hero-lede">Highlight an app, keep holding Command and tap backtick (`) to see its windows. Release Command to switch.</p>
           <div class="hero-actions">
-            <a class="button button--primary" href="/download/">Download free for Mac <span aria-hidden="true">↓</span></a>
-            <a class="text-link" href="#homebrew">Use Homebrew</a>
+            <a class="button button--primary" href="/download/"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download for Mac</a>
+            <a class="text-link" href="#homebrew">Homebrew</a>
           </div>
-          <p class="hero-compat">Apple silicon <span aria-hidden="true">·</span> macOS 14 or later</p>
+          <p class="hero-compat">Free <span aria-hidden="true">·</span> Apple silicon <span aria-hidden="true">·</span> macOS 14 or later</p>
         </div>
 
-        <figure class="demo-reel" aria-labelledby="demo-caption">
+        <figure class="demo-reel" id="demo" aria-labelledby="demo-caption">
           <input class="demo-motion-toggle" id="demo-motion-toggle" type="checkbox">
           <label class="demo-motion-control" for="demo-motion-toggle">
             <span class="demo-motion-control__pause" aria-hidden="true">Ⅱ&nbsp; Pause</span>
@@ -122,49 +122,49 @@
                   <img class="demo-layer demo-layer--window-switcher" src="demo/layer-window-switcher-curated.webp" alt="" width="1610" height="708" decoding="async">
                 </div>
                 <span class="demo-hud demo-hud--apps"><small>Hold</small><kbd class="demo-key demo-key--held">⌘</kbd><kbd class="demo-key demo-key--tab">Tab</kbd></span>
-                <span class="demo-hud demo-hud--windows"><small>keep holding</small><kbd class="demo-key demo-key--held">⌘</kbd><kbd class="demo-key demo-key--window">`</kbd></span>
-                <span class="demo-hud demo-hud--release"><small>release</small><kbd class="demo-key demo-key--release">⌘</kbd></span>
+                <span class="demo-hud demo-hud--windows"><small>Keep holding</small><kbd class="demo-key demo-key--held">⌘</kbd><kbd class="demo-key demo-key--window">`</kbd></span>
+                <span class="demo-hud demo-hud--release"><small>Release</small><kbd class="demo-key demo-key--release">⌘</kbd></span>
               </div>
             </div>
           </div>
-          <figcaption id="demo-caption"><strong>Switcher demo</strong> From Notes to a window in Preview.</figcaption>
+          <figcaption id="demo-caption">From Notes to a Preview window</figcaption>
         </figure>
       </section>
 
       <section class="how-it-works shell" id="how-it-works" aria-labelledby="how-title">
         <div>
-          <h2 id="how-title">From Notes to Preview.</h2>
-          <p class="section-intro">You’re writing in Notes. Two reference images are open in Preview. Here’s how to bring the right one forward.</p>
-          <figure class="window-example">
-            <img src="demo/layer-window-switcher-curated.webp" width="1610" height="708" loading="lazy" decoding="async" alt="Two open Preview windows, with switch-faster.png highlighted beside flow-context.png.">
-            <figcaption>Each window has a title. Optional previews show what’s inside.</figcaption>
-          </figure>
+          <h2 id="how-title">Keyboard shortcuts</h2>
+          <p class="section-intro">Already in the right app? Start with Command and backtick to switch between its windows.</p>
+          <ol class="switch-steps" aria-label="Default switching shortcuts">
+            <li>
+              <span class="step-keys" aria-hidden="true"><kbd>⌘</kbd><kbd>Tab</kbd></span>
+              <div><h3>Switch apps</h3><p>Hold Command and tap Tab to highlight an app.</p></div>
+            </li>
+            <li>
+              <span class="step-keys" aria-hidden="true"><kbd>⌘</kbd><kbd>`</kbd></span>
+              <div><h3>Pick a window</h3><p>With Command held, tap backtick to move through the list. Release Command to switch.</p></div>
+            </li>
+            <li>
+              <span class="step-keys" aria-hidden="true"><kbd>Esc</kbd></span>
+              <div><h3>Cancel</h3><p>Press Escape to stay where you are.</p></div>
+            </li>
+          </ol>
         </div>
-        <ol class="switch-steps" aria-label="Default switching shortcuts">
-          <li>
-            <span class="step-keys" aria-hidden="true"><kbd>⌘</kbd><kbd>Tab</kbd></span>
-            <div><h3>Choose the app</h3><p>Hold Command and tap Tab until Preview is highlighted.</p></div>
-          </li>
-          <li>
-            <span class="step-keys" aria-hidden="true"><kbd>⌘</kbd><kbd>`</kbd></span>
-            <div><h3>Choose the file</h3><p>Keep holding Command and tap the backtick key to cycle through Preview’s windows.</p></div>
-          </li>
-          <li>
-            <span class="step-keys" aria-hidden="true">Release <kbd>⌘</kbd></span>
-            <div><h3>Bring it forward</h3><p>Release Command to focus the selected window. If it’s minimized, SwitchTab restores it.</p></div>
-          </li>
-        </ol>
+        <figure class="window-example">
+          <img src="demo/layer-window-switcher-curated.webp" width="1610" height="708" loading="lazy" decoding="async" alt="Two Preview windows, with switch-faster.png highlighted beside flow-context.png.">
+          <figcaption>Choose by title, or turn on previews to see each window.</figcaption>
+        </figure>
       </section>
 
       <section class="quick-answers shell" id="quick-answers" aria-labelledby="answers-title">
         <div>
-          <h2 id="answers-title">Before you install.</h2>
-          <p class="guide-link"><a class="text-link" href="/guides/switch-windows-on-mac/">Read the Mac window-switching guide <span aria-hidden="true">↗</span></a></p>
+          <h2 id="answers-title">Common questions</h2>
+          <p class="guide-link"><a class="text-link" href="/guides/switch-windows-on-mac/">Mac shortcut guide <span aria-hidden="true">→</span></a></p>
         </div>
         <div class="answer-list">
           <details open>
             <summary>Does SwitchTab require Screen Recording?</summary>
-            <p>Only for live window previews. You can switch by title with Accessibility permission alone. Your window titles and previews stay on your Mac.</p>
+            <p>Only for previews. SwitchTab needs Accessibility to list and focus windows. Window titles and previews stay on your Mac.</p>
           </details>
           <details>
             <summary>Is SwitchTab free?</summary>
@@ -172,15 +172,15 @@
           </details>
           <details>
             <summary>How is SwitchTab different from macOS Command-Tab?</summary>
-            <p>Command-Tab normally picks an app. SwitchTab lets you choose a particular window in that app before you release Command. You can also keep the built-in app switcher and use SwitchTab just for windows.</p>
+            <p>macOS selects an app. SwitchTab lets you pick one of its windows in the same gesture. To keep the macOS app switcher, turn off application switching in Settings.</p>
           </details>
           <details>
             <summary>Which windows can I switch to?</summary>
-            <p>The list includes standard windows, including minimized ones. Full-screen apps and other Spaces can limit which windows macOS makes available.</p>
+            <p>You can select standard windows, even when minimized. SwitchTab restores the one you choose. macOS may hide windows in other Spaces or full-screen apps.</p>
           </details>
           <details>
             <summary>What is SwitchTab?</summary>
-            <p>A native macOS menu bar app for switching between open apps and windows with your keyboard. You can customize either shortcut in Settings.</p>
+            <p>SwitchTab is an open-source Mac menu bar app. You can change both shortcuts in Settings or use just the window switcher.</p>
           </details>
         </div>
       </section>
@@ -188,24 +188,24 @@
       <section class="source-cta shell" id="install" aria-labelledby="install-title">
         <div class="source-cta__inner">
           <div>
-            <h2 id="install-title">Get SwitchTab for Mac.</h2>
-            <p>Free for Apple silicon Macs running macOS 14 or later.</p>
-            <a class="button button--primary install-download" href="/download/">Download for Mac <span aria-hidden="true">↓</span></a>
-            <p class="install-note">Open the downloaded DMG, then drag SwitchTab into Applications. You can also <a href="https://github.com/sonim1/switchtab/releases/latest">download from GitHub</a>.</p>
+            <h2 id="install-title">Install SwitchTab</h2>
+            <p>For Apple silicon Macs running macOS 14 or later.</p>
+            <a class="button button--primary install-download" href="/download/">Download DMG <span aria-hidden="true">↓</span></a>
+            <p class="install-note">Open the DMG and drag SwitchTab to Applications.</p>
           </div>
           <div class="install-option" id="homebrew">
-            <h3 class="install-option__label">Install with Homebrew</h3>
+            <h3 class="install-option__label">Homebrew</h3>
             <div class="source-command" aria-label="Homebrew install command">
               <span class="source-command__prompt" aria-hidden="true">$</span>
               <code>brew install --cask sonim1/tap/switchtab</code>
               <a href="https://github.com/sonim1/homebrew-tap/blob/main/Casks/switchtab.rb" aria-label="View the SwitchTab Homebrew cask">↗</a>
             </div>
-            <p class="install-note"><a href="https://github.com/sonim1/switchtab#quick-start">Build from source</a></p>
+            <p class="install-note"><a href="https://github.com/sonim1/switchtab#quick-start">Build from source</a> · <a href="https://github.com/sonim1/switchtab/releases/latest">GitHub release</a></p>
           </div>
         </div>
         <details class="agent-install">
           <summary>Install with AI</summary>
-          <p>Copy this prompt into a coding agent with local terminal access on your Mac. Chat-only tools cannot install apps. You still approve macOS permissions yourself.</p>
+          <p>Paste this prompt into a coding agent that can run commands on your Mac. You’ll approve macOS permissions yourself.</p>
           <label for="agent-install-prompt">Installation prompt</label>
           <textarea id="agent-install-prompt" readonly rows="10" spellcheck="false">Install SwitchTab on this Mac using local terminal access. If you cannot run local commands, say so instead of claiming installation succeeded.
 

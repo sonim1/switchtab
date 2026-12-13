@@ -7,42 +7,34 @@ struct SwitchingGuideView: View {
 
     var body: some View {
         SettingsSection(
-            title: "Try your first window switch",
-            subtitle: "Use the shortcuts SwitchTab has actually registered.",
-            symbolName: "keyboard"
+            title: "Practice switching windows",
+            subtitle: "Starting practice hides Settings and takes you back to your previous app."
         ) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 shortcutRow("Current App Windows", shortcut: model.windowShortcut)
                 shortcutRow("Application Switching", shortcut: model.applicationShortcut)
 
-                Text("Hold the shortcut's modifier keys and press its other key to select a window. Release the modifiers to confirm. Add Shift to go backward; press Esc to cancel.")
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
+                Divider()
 
-                if let windows = model.windowShortcut, let applications = model.applicationShortcut {
-                    Text("While holding the application shortcut's modifiers, press \(windows.keyEquivalent) to see the selected app's windows. Press \(applications.keyEquivalent) to return to the app list and advance one app.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                if let windows = model.windowShortcut {
+                    Text("Hold **\(modifierNames(windows))** and press **\(keyName(windows))** to cycle through windows. Release to switch. Add Shift to go back or press Esc to cancel.")
                         .fixedSize(horizontal: false, vertical: true)
-                }
 
-                Text("Start Practice hides Settings and returns to your previous app. Use its window shortcut; a brief confirmation appears when the selected window receives focus. If you don't see it, reopen How to Use to check the result and try again. Screen Recording is optional; choosing a minimized window restores it.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    if let applications = model.applicationShortcut {
+                        Text("In the app switcher, keep holding **\(modifierNames(applications))**. Press **\(keyName(windows))** to see the selected app’s windows, then **\(keyName(applications))** to return to the app list and advance one app.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
 
                 if model.permissionState.blocksFocusChanges {
                     Text("Allow Accessibility in Permissions before practicing.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
                 } else if model.windowShortcut == nil {
-                    Text("Enable and register Current App Windows in Shortcuts before practicing.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    Text("Set up Current App Windows in Shortcuts before practicing.")
                 }
 
                 HStack {
                     Button(model.hasCompletedPractice ? "Practice Again" : "Start Practice", action: onBeginPractice)
+                        .buttonStyle(.borderedProminent)
                         .disabled(!model.canBegin)
                     if !model.hasDismissedGuide {
                         Button("Skip for Now", action: onSkip)
@@ -55,9 +47,17 @@ struct SwitchingGuideView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("switching-practice-status")
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 10)
             .accessibilityElement(children: .contain)
         }
+    }
+
+    private func modifierNames(_ shortcut: ShortcutSetting) -> String {
+        shortcut.modifiers.map { $0.capitalized }.joined(separator: " + ")
+    }
+
+    private func keyName(_ shortcut: ShortcutSetting) -> String {
+        shortcut.keyEquivalent == "`" ? "Backtick (`)" : shortcut.keyEquivalent
     }
 
     private func shortcutRow(_ title: String, shortcut: ShortcutSetting?) -> some View {
@@ -75,13 +75,13 @@ struct SwitchingGuideView: View {
     private var statusText: String {
         switch model.state {
         case .ready:
-            "Practice completes after the exact selected window receives focus."
+            "A confirmation appears when the window you chose comes to the front."
         case .waitingForSwitch:
             "Waiting for a window switch."
         case .verifying:
-            "Checking the selected window's focus."
+            "Checking which window is in front…"
         case .completed:
-            "Window switch verified. You're ready to use SwitchTab."
+            "Practice complete. You switched to the selected window."
         case .cancelled:
             "Practice cancelled. You can try again."
         case .failed(let reason):
@@ -95,7 +95,7 @@ struct SwitchingGuideView: View {
             case .noWindows:
                 "The active app has no switchable windows. Try another app."
             case .focusNotConfirmed:
-                "The selected window's focus could not be confirmed. Practice is not complete."
+                "SwitchTab couldn’t confirm the switch. Try again."
             }
         }
     }

@@ -380,7 +380,7 @@ private struct SwitcherWindowTile: View {
             Text(item.title)
                 .font(.system(size: layoutMetrics.titleFontSize, weight: .medium))
                 .lineLimit(1)
-                .truncationMode(.tail)
+                .truncationMode(.middle)
                 .padding(
                     .trailing,
                     showsCloseControl ? layoutMetrics.closeButtonHitTargetSize.width : 0
@@ -454,22 +454,6 @@ private struct WindowThumbnailIconView: View {
     }
 
     var body: some View {
-        thumbnailContent.overlay(alignment: .bottom) {
-            if let status = thumbnailStore.previewState(for: thumbnailKey).labelText {
-                Text(status)
-                    .font(.system(size: max(9, layoutMetrics.titleFontSize * 0.85)))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(1)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Color.black.opacity(0.6), in: Capsule())
-                    .padding(4)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var thumbnailContent: some View {
         if let image = thumbnailStore.image(for: thumbnailKey) {
             Image(nsImage: image)
                 .resizable()
@@ -477,30 +461,27 @@ private struct WindowThumbnailIconView: View {
                 .frame(width: layoutMetrics.thumbnailSize.width, height: layoutMetrics.thumbnailSize.height)
                 .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: 5))
-        } else if let appIconProcessIdentifier,
-                  let fallbackIcon = applicationIconStore.icon(for: appIconProcessIdentifier) {
-            Image(nsImage: fallbackIcon)
-                .resizable()
-                .scaledToFit()
-                .frame(
-                    width: layoutMetrics.fallbackIconSize.width,
-                    height: layoutMetrics.fallbackIconSize.height
-                )
-                .frame(
-                    width: layoutMetrics.thumbnailSize.width,
-                    height: layoutMetrics.thumbnailSize.height
-                )
         } else {
-            Image(systemName: fallbackSymbolName ?? "macwindow")
-                .font(.system(size: layoutMetrics.symbolFontSize))
-                .frame(
-                    width: layoutMetrics.fallbackIconSize.width,
-                    height: layoutMetrics.fallbackIconSize.height
-                )
-                .frame(
-                    width: layoutMetrics.thumbnailSize.width,
-                    height: layoutMetrics.thumbnailSize.height
-                )
+            VStack(spacing: 3) {
+                if let appIconProcessIdentifier,
+                   let fallbackIcon = applicationIconStore.icon(for: appIconProcessIdentifier) {
+                    Image(nsImage: fallbackIcon)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    Image(systemName: fallbackSymbolName ?? "macwindow")
+                        .font(.system(size: layoutMetrics.symbolFontSize))
+                }
+                if let status = thumbnailStore.previewState(for: thumbnailKey).labelText {
+                    Text(status)
+                        .font(.system(size: max(11, layoutMetrics.titleFontSize * 0.85)))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                }
+            }
+            .padding(.vertical, 4)
+            .frame(width: layoutMetrics.thumbnailSize.width, height: layoutMetrics.thumbnailSize.height)
         }
     }
 }
