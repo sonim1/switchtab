@@ -73,7 +73,7 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
           <h1 id="hero-title" aria-label="Pick a window from Command-Tab">Pick a window<br>from <kbd>⌘</kbd> <kbd>Tab</kbd></h1>
-          <p class="hero-lede">Highlight an app, keep holding Command and tap backtick (`) to see its windows. Release Command to switch.</p>
+          <p class="hero-lede">Keep holding Command and tap backtick (`) to see an app’s windows. Highlight one by number, then release Command to switch.</p>
           <div class="hero-actions">
             <a class="button button--primary" href="/download/"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download for Mac</a>
             <a class="text-link" href="#homebrew">Homebrew</a>
@@ -134,15 +134,19 @@
       <section class="how-it-works shell" id="how-it-works" aria-labelledby="how-title">
         <div>
           <h2 id="how-title">Keyboard shortcuts</h2>
-          <p class="section-intro">Already in the right app? Start with Command and backtick to switch between its windows.</p>
+          <p class="section-intro">Keep holding Command while you choose. Release it to switch.</p>
           <ol class="switch-steps" aria-label="Default switching shortcuts">
             <li>
               <span class="step-keys" aria-hidden="true"><kbd>⌘</kbd><kbd>Tab</kbd></span>
-              <div><h3>Switch apps</h3><p>Hold Command and tap Tab to highlight an app.</p></div>
+              <div><h3>Switch apps</h3><p>Hold Command and tap Tab to cycle through apps.</p></div>
             </li>
             <li>
               <span class="step-keys" aria-hidden="true"><kbd>⌘</kbd><kbd>`</kbd></span>
-              <div><h3>Pick a window</h3><p>With Command held, tap backtick to move through the list. Release Command to switch.</p></div>
+              <div><h3>Pick a window</h3><p>Tap backtick to cycle through the highlighted app’s windows. Start with Command-Backtick for the current app.</p></div>
+            </li>
+            <li>
+              <span class="step-keys" aria-hidden="true"><kbd>1–9</kbd><kbd>0</kbd></span>
+              <div><h3>Highlight by number</h3><p>In the app or window list, press 1–9 to highlight that position or 0 for the tenth item.</p></div>
             </li>
             <li>
               <span class="step-keys" aria-hidden="true"><kbd>Esc</kbd></span>
@@ -152,7 +156,7 @@
         </div>
         <figure class="window-example">
           <img src="demo/layer-window-switcher-curated.webp" width="1610" height="708" loading="lazy" decoding="async" alt="Two Preview windows, with switch-faster.png highlighted beside flow-context.png.">
-          <figcaption>Choose by title, or turn on previews to see each window.</figcaption>
+          <figcaption>Here, <kbd>2</kbd> highlights switch-faster.png. Release Command to bring it forward.</figcaption>
         </figure>
       </section>
 
