@@ -1038,6 +1038,7 @@ private extension SwitcherCommand {
         case .closeSelected: 6
         case .quitSelectedApplication: 7
         case .switchMode: 8
+        case .selectPosition: 9
         }
     }
 }

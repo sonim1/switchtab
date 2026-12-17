@@ -11,6 +11,8 @@ enum SwitcherOverlayPresentationPolicyTests {
         try testLocalEventMonitorSkipsKeyUpEvents()
         try testEventTapMaskIncludesKeyDownAndFlagsChanged()
         try testEventTapConsumesNavigationKeysAndPassesThroughOtherKeys()
+        try testCommandZeroHighlightsTenthItemUntilReleaseInBothModes()
+        try testAlternateModeKeyPrecedesNumberSelection()
         try testConfiguredTriggerPrecedesEveryOverlappingOverlayCommand()
         try testEventTapHandlesCommandReleaseAndPassesThroughModifierEvent()
         try testEventTapIgnoresShiftReleaseWhileCommandRemainsHeld()
@@ -141,8 +143,56 @@ enum SwitcherOverlayPresentationPolicyTests {
         )
     }
 
+    static func testCommandZeroHighlightsTenthItemUntilReleaseInBothModes() throws {
+        let items = closeTestItems(count: 11)
+        for mode in SwitcherMode.allCases {
+            let backend = RecordingSwitcherOverlayEventTapBackend()
+            let controller = SwitcherOverlayController(
+                thumbnailStore: WindowThumbnailStore(),
+                eventTapBackend: backend,
+                eventSink: RecordingSwitcherOverlayEventSink()
+            )
+            defer { controller.dismiss() }
+            var confirmedIDs: [String] = []
+            controller.present(
+                mode: mode,
+                items: items,
+                selectedIndex: 1,
+                triggerShortcut: mode == .applicationSwitching
+                    ? .defaultApplicationSwitching : .defaultCurrentAppWindowSwitching,
+                onConfirm: { item, _ in confirmedIDs.append(item.id) }
+            )
+            let connection = try XCTUnwrap(backend.connections.last)
+            let token = controller.presentationScrollToken
+            try expectTrue(connection.emit(keyCode: 29, modifiers: .command))
+            try expectEqual(controller.selectedItem, items[9])
+            try expectEqual(controller.presentationAccessibilityFocusRequest?.itemID, items[9].id)
+            try expectEqual(controller.presentationScrollToken, token + 1)
+            try expectTrue(controller.isPresented)
+            try expectTrue(confirmedIDs.isEmpty)
+            try expectFalse(connection.emit(eventType: .flagsChanged, keyCode: 0))
+            try expectEqual(confirmedIDs, [items[9].id])
+            try expectFalse(controller.isPresented)
+        }
+    }
+
+    static func testAlternateModeKeyPrecedesNumberSelection() throws {
+        try expectEqual(
+            SwitcherOverlayEventTapPolicy.decision(
+                eventType: .keyDown,
+                keyCode: 19,
+                isAutorepeat: false,
+                modifiers: .command,
+                triggerShortcut: .defaultApplicationSwitching,
+                alternateModeKeyCode: 19
+            ),
+            .consume(.switchMode(reverse: false))
+        )
+    }
+
     static func testConfiguredTriggerPrecedesEveryOverlappingOverlayCommand() throws {
         let overlappingKeyCodes: [UInt16] = [
+            18,
             36,
             123,
             124,

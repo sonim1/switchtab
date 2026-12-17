@@ -7,6 +7,8 @@ enum SwitcherOverlayStateTests {
         try testArrowKeysDoNotRenderWhenSelectionCannotMove()
         try testLargeNegativeSelectionDeltaWrapsWithinItems()
         try testTypingKeyDoesNotMapToSwitcherCommand()
+        try testCommandNumbersMapPhysicalTopRowToDisplayOrder()
+        try testPositionSelectionPreservesNavigationAndCancellation()
         try testHorizontalArrowKeyCodesMoveSelection()
         try testConfirmAndCancelProduceExplicitResults()
         try testArrowThenShortcutReleaseConfirmsChangedSelection()
@@ -87,6 +89,39 @@ enum SwitcherOverlayStateTests {
 
     static func testTypingKeyDoesNotMapToSwitcherCommand() throws {
         try expectEqual(SwitcherCommand(keyCode: 0), nil)
+    }
+
+    static func testCommandNumbersMapPhysicalTopRowToDisplayOrder() throws {
+        let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25, 29]
+        let otherModifiers: [SwitcherShortcutModifiers] = [
+            [], .shift, .option, .control, [.command, .shift], [.command, .option], [.command, .control]
+        ]
+        for (index, keyCode) in numberKeys.enumerated() {
+            try expectEqual(SwitcherCommand(keyCode: keyCode, modifiers: .command), .selectPosition(index))
+            for modifiers in otherModifiers {
+                try expectEqual(SwitcherCommand(keyCode: keyCode, modifiers: modifiers), nil)
+            }
+        }
+        try expectEqual(SwitcherCommand(keyCode: 24, modifiers: .command), nil)
+        try expectEqual(SwitcherCommand(keyCode: 27, modifiers: .command), nil)
+    }
+
+    static func testPositionSelectionPreservesNavigationAndCancellation() throws {
+        var state = SwitcherOverlayState()
+        try expectEqual(state.handle(.selectPosition(0)), .none)
+        for mode in SwitcherMode.allCases {
+            state.present(mode: mode, items: hoverItems(), selectedIndex: 1)
+            try expectEqual(state.handle(.selectPosition(2)), .updated)
+            try expectEqual(state.handle(.selectPosition(2)), .none)
+            try expectEqual(state.handle(.selectPosition(9)), .none)
+            try expectEqual(state.session?.selectedIndex, 2)
+            try expectEqual(state.handle(.moveDown), .updated)
+            try expectEqual(state.session?.selectedIndex, 0)
+            try expectEqual(state.handle(.moveUp), .updated)
+            try expectEqual(state.session?.selectedIndex, 2)
+            try expectEqual(state.handle(.cancel), .cancelled)
+            try expectEqual(state.handle(.releaseShortcut), .none)
+        }
     }
 
     static func testHorizontalArrowKeyCodesMoveSelection() throws {
