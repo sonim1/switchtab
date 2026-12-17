@@ -564,7 +564,11 @@ final class SwitcherOverlayController {
                 return true
             }
 
-            if let command = SwitcherCommand(keyCode: event.keyCode, modifiers: event.shortcutModifiers) {
+            if let command = SwitcherCommand(
+                keyCode: event.keyCode,
+                modifiers: event.shortcutModifiers,
+                triggerReleaseModifiers: triggerReleaseModifiers
+            ) {
                 guard !(event.isARepeat && command.repeatsAreDestructive) else {
                     return true
                 }
@@ -1038,6 +1042,7 @@ private extension SwitcherCommand {
         case .closeSelected: 6
         case .quitSelectedApplication: 7
         case .switchMode: 8
+        case .selectPosition: 9
         }
     }
 }

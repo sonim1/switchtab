@@ -65,11 +65,52 @@ on mainOwnedTitle(targetPID)
     error "Owned main window missing"
 end mainOwnedTitle
 
+-- AX traversal starts at the initial selection. Digits use visual row order.
+on ownedWindowTiles(targetPID)
+    set tiles to {}
+    tell application "System Events" to tell application process "SwitchTab"
+        set nodes to entire contents of window 1
+        repeat with node in nodes
+            if role of node is "AXButton" then
+                set tileState to ""
+                try
+                    set tileState to (value of attribute "AXValue" of node) as text
+                end try
+                if tileState is in {"Selected", "Not selected"} then
+                    set tileID to (value of attribute "AXIdentifier" of node) as text
+                    if tileID does not start with (targetPID as text) & "-" then error "Unexpected window owner"
+                    set tileTitle to (value of attribute "AXDescription" of node) as text
+                    if tileTitle is not in {"SwitchTab Security QA A", "SwitchTab Security QA B", "SwitchTab Security QA C"} then error "Unexpected fixture window title"
+                    set {tileX, tileY} to position of node
+                    set end of tiles to {tileID, tileTitle, tileX, tileY}
+                end if
+            end if
+        end repeat
+    end tell
+    if (count tiles) is not 3 then error "Expected three visible fixture tiles"
+    repeat with i from 1 to 2
+        repeat with j from (i + 1) to 3
+            set {firstTile, secondTile} to {item i of tiles, item j of tiles}
+            if (item 4 of firstTile > item 4 of secondTile) or (item 4 of firstTile = item 4 of secondTile and item 3 of firstTile > item 3 of secondTile) then
+                set item i of tiles to secondTile
+                set item j of tiles to firstTile
+            end if
+        end repeat
+    end repeat
+    return tiles
+end ownedWindowTiles
+
+on checkDigit(physicalKey, expectedTile)
+    tell application "System Events" to key code physicalKey
+    delay 0.2
+    if my selectedTile() is not (item 1 of expectedTile) then error "Unexpected selection after key code " & physicalKey
+end checkDigit
+
 on run argv
     if (count argv) is not 2 then error "Expected owned fixture PID and scenario"
     set targetPID to (item 1 of argv) as integer
     set scenario to item 2 of argv
-    if scenario is not in {"window-nav-cancel", "window-return", "app-nav-cancel", "mode-handoff", "minimized-return", "close-owned-window", "quit-owned-app", "app-click-owned-view"} then error "Unknown scenario"
+    if scenario is not in {"window-nav-cancel", "window-number-selection", "window-return", "app-nav-cancel", "mode-handoff", "minimized-return", "close-owned-window", "quit-owned-app", "app-click-owned-view"} then error "Unknown scenario"
     tell application "System Events"
         set targetProcess to first application process whose unix id is targetPID
         if name of targetProcess is not "SwitchTabSecurityQA" then error "Target is not the owned disposable fixture"
@@ -80,6 +121,7 @@ on run argv
     tell application "System Events"
         set frontmost of targetProcess to true
         delay 0.2
+        if scenario is "window-number-selection" and not (frontmost of targetProcess) then error "Fixture did not become active"
     end tell
     set beforeTitle to my mainOwnedTitle(targetPID)
     set resultText to "scenario=" & scenario & " before=" & beforeTitle & linefeed
@@ -94,15 +136,34 @@ on run argv
         set resultText to resultText & "INITIAL" & linefeed & my overlaySnapshot()
         set initialSelection to my selectedTile()
 
-        if scenario is "window-nav-cancel" or scenario is "app-nav-cancel" then
-            tell application "System Events" to key code 124
-            delay 0.2
+        if scenario is in {"window-nav-cancel", "app-nav-cancel", "window-number-selection"} then
+            if scenario is "window-number-selection" then
+                set tiles to my ownedWindowTiles(targetPID)
+                my checkDigit(18, item 1 of tiles) -- 1
+                my checkDigit(19, item 2 of tiles) -- 2
+                my checkDigit(29, item 2 of tiles) -- 0 has no tenth tile
+                my checkDigit(20, item 3 of tiles) -- 3
+                if my mainOwnedTitle(targetPID) is not beforeTitle then error "Digit committed before Command release"
+            else
+                tell application "System Events" to key code 124
+                delay 0.2
+            end if
             set resultText to resultText & "ADVANCED" & linefeed & my overlaySnapshot()
             tell application "System Events" to key code 53
             my releaseModifiers()
             delay 0.2
+            if scenario is "window-number-selection" then
+                tell application "System Events"
+                    repeat 10 times
+                        if frontmost of targetProcess then exit repeat
+                        delay 0.1
+                    end repeat
+                    if not (frontmost of targetProcess) then error "Escape did not return to the fixture"
+                end tell
+                if my mainOwnedTitle(targetPID) is not beforeTitle then error "Escape changed fixture focus"
+            end if
             tell application "System Events" to key down command
-            if scenario is "window-nav-cancel" then
+            if scenario is in {"window-nav-cancel", "window-number-selection"} then
                 tell application "System Events" to key code 50
             else
                 tell application "System Events" to key code 48
@@ -110,7 +171,19 @@ on run argv
             delay 0.3
             set resultText to resultText & "REOPENED" & linefeed & my overlaySnapshot()
             if my selectedTile() is not initialSelection then error "Cancellation changed the next MRU target"
-            tell application "System Events" to key code 53
+            if scenario is "window-number-selection" then
+                set tiles to my ownedWindowTiles(targetPID)
+                if item 2 of item 3 of tiles is beforeTitle then
+                    set {targetTile, targetKey} to {item 1 of tiles, 18}
+                else
+                    set {targetTile, targetKey} to {item 3 of tiles, 20}
+                end if
+                my checkDigit(targetKey, targetTile)
+                if my mainOwnedTitle(targetPID) is not beforeTitle then error "Digit committed before Command release"
+                set resultText to resultText & "CONFIRM_TARGET=" & (item 1 of targetTile) & linefeed
+            else
+                tell application "System Events" to key code 53
+            end if
         else if scenario is "window-return" then
             tell application "System Events" to key code 124
             delay 0.2
@@ -196,6 +269,9 @@ on run argv
             else
                 set afterTitle to my mainOwnedTitle(targetPID)
                 set resultText to resultText & "after=" & afterTitle & " frontmost=" & frontmost of targetProcess & linefeed
+                if scenario is "window-number-selection" then
+                    if afterTitle is not (item 2 of targetTile) or not (frontmost of targetProcess) then error "Command release missed the selected fixture window"
+                end if
                 if scenario is in {"window-nav-cancel", "app-nav-cancel", "mode-handoff"} and afterTitle is not beforeTitle then error "Cancelled selection changed fixture focus"
             end if
         end tell

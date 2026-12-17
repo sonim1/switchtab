@@ -88,6 +88,13 @@ When enabled, <kbd>Command</kbd>+<kbd>Tab</kbd> moves forward,
 Command activates the selected app. Turning the setting off or quitting
 SwitchTab restores the native switcher.
 
+In either switcher, keep holding <kbd>Command</kbd> (or the modifiers you
+used to open it). Press <kbd>1</kbd> through <kbd>9</kbd> on the number row
+to highlight that position, or <kbd>0</kbd> for the tenth item. Release the
+modifiers to switch or press <kbd>Esc</kbd> to cancel. An empty position
+leaves the selection unchanged.
+Custom switching shortcuts take precedence over number selection.
+
 Only the selected application shows its name. When Accessibility reports two or
 more standard windows for that app, the caption also shows the window count.
 Arrow keys move through the same selection grid, and

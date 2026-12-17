@@ -102,6 +102,8 @@ public struct SwitcherOverlayState: Equatable, Sendable {
             return moveSelection(by: -1)
         case .moveDown:
             return moveSelection(by: 1)
+        case .selectPosition(let index):
+            return selectItem(at: index)
         case .closeSelected:
             guard let activeSession = session,
                   SwitcherOverlayClosePolicy.allowsClose(for: activeSession.mode),
@@ -153,7 +155,7 @@ public struct SwitcherOverlayState: Equatable, Sendable {
         }
     }
 
-    /// Applies a pointer hover to the highlight without confirming anything.
+    /// Moves the highlight without confirming the selection.
     public mutating func selectItem(at index: Int) -> SwitcherInteractionResult {
         guard session?.selectItem(at: index) == true else {
             return .none
@@ -223,6 +225,7 @@ public struct SwitcherOverlayState: Equatable, Sendable {
 public enum SwitcherCommand: Equatable, Sendable {
     case moveUp
     case moveDown
+    case selectPosition(Int)
     case confirm
     case releaseShortcut
     case cancel
@@ -253,7 +256,11 @@ public extension SwitcherCommand {
     /// Key code 12 is `Q`; Command-Q mirrors the native application switcher.
     static let quitSelectedApplicationKeyCode: UInt16 = 12
 
-    init?(keyCode: UInt16, modifiers: SwitcherShortcutModifiers = []) {
+    init?(
+        keyCode: UInt16,
+        modifiers: SwitcherShortcutModifiers = [],
+        triggerReleaseModifiers: SwitcherShortcutModifiers? = nil
+    ) {
         switch keyCode {
         case 36:
             self = .confirm
@@ -268,7 +275,13 @@ public extension SwitcherCommand {
         case Self.quitSelectedApplicationKeyCode where modifiers.contains(.command):
             self = .quitSelectedApplication
         default:
-            return nil
+            let held = triggerReleaseModifiers ?? .command
+            guard !held.isEmpty, modifiers == held || modifiers == held.union(.shift),
+                  let key = ShortcutKeyCodeResolver.keyEquivalent(for: keyCode),
+                  let digit = Int(key) else {
+                return nil
+            }
+            self = .selectPosition(digit == 0 ? 9 : digit - 1)
         }
     }
 }

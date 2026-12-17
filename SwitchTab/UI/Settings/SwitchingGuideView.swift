@@ -26,6 +26,11 @@ struct SwitchingGuideView: View {
                     }
                 }
 
+                if model.windowShortcut != nil || model.applicationShortcut != nil {
+                    Text("Keep the shortcut modifiers held. Press **1–9** to highlight an item by position or **0** for the tenth. Release to switch.")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if model.permissionState.blocksFocusChanges {
                     Text("Allow Accessibility in Permissions before practicing.")
                 } else if model.windowShortcut == nil {

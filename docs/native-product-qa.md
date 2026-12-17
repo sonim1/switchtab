@@ -43,9 +43,12 @@ rtk proxy osascript SwitchTabQA/native-flow-qa.applescript "$SWITCHTAB_QA_PID" w
 rtk proxy osascript SwitchTabQA/native-flow-qa.applescript "$SWITCHTAB_QA_PID" app-nav-cancel
 rtk proxy osascript SwitchTabQA/native-flow-qa.applescript "$SWITCHTAB_QA_PID" mode-handoff
 rtk proxy osascript SwitchTabQA/native-flow-qa.applescript "$SWITCHTAB_QA_PID" window-return
+rtk proxy osascript SwitchTabQA/native-flow-qa.applescript "$SWITCHTAB_QA_PID" window-number-selection
 ```
 
 The driver checks the process name before changing input. It captures actual AX values and model IDs, sends bounded key sequences, restores modifiers on success/failure and checks the owned main window for cancellation. It must not be pointed at a user's app. For a minimized scenario, first minimize one owned fixture window with a native UI action, then run `minimized-return` and verify AXMinimized=false and the exact restored main window.
+
+Run `window-number-selection` with all three owned windows visible and unminimized. The driver checks Command-1, 2 and 3 against the screen positions of the tiles. Command-0 must keep the second tile selected when there is no tenth window. Escape must preserve focus and the next selection. The driver reopens the switcher and checks that releasing Command focuses the exact selected fixture window.
 
 Run `app-click-owned-view` while the view fixture is open to verify exact cross-app activation. `close-owned-window` sends Cmd-W only after confirming the selected ID belongs to the owned PID. Confirm just that target disappears. Run `quit-owned-app` last: it checks the selected app ID against the owned process bundle ID and requests normal termination. Confirm the PID is gone and its tile is removed. Relaunch the fixture to repeat after destructive scenarios.
 

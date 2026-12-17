@@ -151,7 +151,11 @@ enum SwitcherOverlayEventTapPolicy {
             ) {
                 return .consume(modeSwitchCommand)
             }
-            guard let command = SwitcherCommand(keyCode: keyCode, modifiers: modifiers) else {
+            guard let command = SwitcherCommand(
+                keyCode: keyCode,
+                modifiers: modifiers,
+                triggerReleaseModifiers: triggerReleaseModifiers
+            ) else {
                 return .passThrough
             }
             guard !(isAutorepeat && command.repeatsAreDestructive) else {
