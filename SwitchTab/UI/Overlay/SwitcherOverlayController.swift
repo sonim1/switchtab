@@ -564,7 +564,11 @@ final class SwitcherOverlayController {
                 return true
             }
 
-            if let command = SwitcherCommand(keyCode: event.keyCode, modifiers: event.shortcutModifiers) {
+            if let command = SwitcherCommand(
+                keyCode: event.keyCode,
+                modifiers: event.shortcutModifiers,
+                triggerReleaseModifiers: triggerReleaseModifiers
+            ) {
                 guard !(event.isARepeat && command.repeatsAreDestructive) else {
                     return true
                 }

@@ -256,7 +256,11 @@ public extension SwitcherCommand {
     /// Key code 12 is `Q`; Command-Q mirrors the native application switcher.
     static let quitSelectedApplicationKeyCode: UInt16 = 12
 
-    init?(keyCode: UInt16, modifiers: SwitcherShortcutModifiers = []) {
+    init?(
+        keyCode: UInt16,
+        modifiers: SwitcherShortcutModifiers = [],
+        triggerReleaseModifiers: SwitcherShortcutModifiers? = nil
+    ) {
         switch keyCode {
         case 36:
             self = .confirm
@@ -271,7 +275,7 @@ public extension SwitcherCommand {
         case Self.quitSelectedApplicationKeyCode where modifiers.contains(.command):
             self = .quitSelectedApplication
         default:
-            guard modifiers == .command,
+            guard !modifiers.isEmpty, modifiers == (triggerReleaseModifiers ?? .command),
                   let key = ShortcutKeyCodeResolver.keyEquivalent(for: keyCode),
                   let digit = Int(key) else {
                 return nil

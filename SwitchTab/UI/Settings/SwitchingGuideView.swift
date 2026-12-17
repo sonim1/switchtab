@@ -26,8 +26,8 @@ struct SwitchingGuideView: View {
                     }
                 }
 
-                if model.windowShortcut?.modifiers == ["command"] || model.applicationShortcut?.modifiers == ["command"] {
-                    Text("While holding **Command**, press **1–9** to highlight an item by position or **0** for the tenth. Release Command to switch.")
+                if model.windowShortcut != nil || model.applicationShortcut != nil {
+                    Text("Keep the shortcut modifiers held. Press **1–9** to highlight an item by position or **0** for the tenth. Release to switch.")
                         .fixedSize(horizontal: false, vertical: true)
                 }
 

@@ -152,7 +152,16 @@ on run argv
             tell application "System Events" to key code 53
             my releaseModifiers()
             delay 0.2
-            if scenario is "window-number-selection" and my mainOwnedTitle(targetPID) is not beforeTitle then error "Escape changed fixture focus"
+            if scenario is "window-number-selection" then
+                tell application "System Events"
+                    repeat 10 times
+                        if frontmost of targetProcess then exit repeat
+                        delay 0.1
+                    end repeat
+                    if not (frontmost of targetProcess) then error "Escape did not return to the fixture"
+                end tell
+                if my mainOwnedTitle(targetPID) is not beforeTitle then error "Escape changed fixture focus"
+            end if
             tell application "System Events" to key down command
             if scenario is in {"window-nav-cancel", "window-number-selection"} then
                 tell application "System Events" to key code 50

@@ -12,6 +12,7 @@ enum SwitcherOverlayPresentationPolicyTests {
         try testEventTapMaskIncludesKeyDownAndFlagsChanged()
         try testEventTapConsumesNavigationKeysAndPassesThroughOtherKeys()
         try testCommandZeroHighlightsTenthItemUntilReleaseInBothModes()
+        try testNumberSelectionUsesOriginalHoldAcrossWindowFallbackAndHandoff()
         try testAlternateModeKeyPrecedesNumberSelection()
         try testConfiguredTriggerPrecedesEveryOverlappingOverlayCommand()
         try testEventTapHandlesCommandReleaseAndPassesThroughModifierEvent()
@@ -174,6 +175,40 @@ enum SwitcherOverlayPresentationPolicyTests {
             try expectEqual(confirmedIDs, [items[9].id])
             try expectFalse(controller.isPresented)
         }
+    }
+
+    static func testNumberSelectionUsesOriginalHoldAcrossWindowFallbackAndHandoff() throws {
+        let fallback: SwitcherShortcutModifiers = [.option, .control]
+        func decision(
+            trigger: ShortcutSetting,
+            hold: SwitcherShortcutModifiers,
+            input: SwitcherShortcutModifiers
+        ) -> SwitcherOverlayEventTapDecision {
+            SwitcherOverlayEventTapPolicy.decision(
+                eventType: .keyDown,
+                keyCode: 19,
+                isAutorepeat: false,
+                modifiers: input,
+                triggerReleaseModifiers: hold,
+                triggerShortcut: trigger
+            )
+        }
+
+        for trigger in [ShortcutSetting.fallbackCurrentAppWindowSwitching, .defaultApplicationSwitching] {
+            try expectEqual(decision(trigger: trigger, hold: fallback, input: fallback), .consume(.selectPosition(1)))
+            for input: SwitcherShortcutModifiers in [[], .option, .control, .command] {
+                try expectEqual(decision(trigger: trigger, hold: fallback, input: input), .passThrough)
+            }
+        }
+        try expectEqual(
+            decision(trigger: .fallbackCurrentAppWindowSwitching, hold: .command, input: .command),
+            .consume(.selectPosition(1))
+        )
+        let numberTrigger = ShortcutSetting(
+            id: "application-switching", mode: .applicationSwitching,
+            keyEquivalent: "2", modifiers: ["command"], isUsable: true
+        )
+        try expectEqual(decision(trigger: numberTrigger, hold: fallback, input: fallback), .consume(.moveDown))
     }
 
     static func testAlternateModeKeyPrecedesNumberSelection() throws {
