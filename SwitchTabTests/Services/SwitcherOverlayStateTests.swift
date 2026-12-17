@@ -94,10 +94,11 @@ enum SwitcherOverlayStateTests {
     static func testCommandNumbersMapPhysicalTopRowToDisplayOrder() throws {
         let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25, 29]
         let otherModifiers: [SwitcherShortcutModifiers] = [
-            [], .shift, .option, .control, [.command, .shift], [.command, .option], [.command, .control]
+            [], .shift, .option, .control, [.command, .option], [.command, .control]
         ]
         for (index, keyCode) in numberKeys.enumerated() {
             try expectEqual(SwitcherCommand(keyCode: keyCode, modifiers: .command), .selectPosition(index))
+            try expectEqual(SwitcherCommand(keyCode: keyCode, modifiers: [.command, .shift]), .selectPosition(index))
             for modifiers in otherModifiers {
                 try expectEqual(SwitcherCommand(keyCode: keyCode, modifiers: modifiers), nil)
             }

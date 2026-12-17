@@ -275,7 +275,8 @@ public extension SwitcherCommand {
         case Self.quitSelectedApplicationKeyCode where modifiers.contains(.command):
             self = .quitSelectedApplication
         default:
-            guard !modifiers.isEmpty, modifiers == (triggerReleaseModifiers ?? .command),
+            let held = triggerReleaseModifiers ?? .command
+            guard !held.isEmpty, modifiers == held || modifiers == held.union(.shift),
                   let key = ShortcutKeyCodeResolver.keyEquivalent(for: keyCode),
                   let digit = Int(key) else {
                 return nil

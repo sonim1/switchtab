@@ -196,6 +196,14 @@ enum SwitcherOverlayPresentationPolicyTests {
 
         for trigger in [ShortcutSetting.fallbackCurrentAppWindowSwitching, .defaultApplicationSwitching] {
             try expectEqual(decision(trigger: trigger, hold: fallback, input: fallback), .consume(.selectPosition(1)))
+            try expectEqual(
+                decision(trigger: trigger, hold: fallback, input: fallback.union(.shift)),
+                .consume(.selectPosition(1))
+            )
+            try expectEqual(
+                decision(trigger: trigger, hold: .command, input: [.command, .shift]),
+                .consume(.selectPosition(1))
+            )
             for input: SwitcherShortcutModifiers in [[], .option, .control, .command] {
                 try expectEqual(decision(trigger: trigger, hold: fallback, input: input), .passThrough)
             }
