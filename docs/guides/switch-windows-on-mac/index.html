@@ -94,17 +94,20 @@
               <figcaption>The blue outline marks the selected file.</figcaption>
             </figure>
           </div>
-          <p>Selecting a minimized window restores it. macOS may hide windows in other Spaces or full-screen apps.</p>
+          <p>Switching to a minimized window restores it. macOS may hide windows in other Spaces or full-screen apps.</p>
         </section>
         <section id="switchtab-flow" aria-labelledby="flow-title">
           <h2 id="flow-title">Switch to a specific window</h2>
-          <p>These steps use <a href="/#how-it-works">SwitchTab’s default shortcuts</a> with both switchers enabled.</p>
+          <p>This example uses the lists shown above and <a href="/#how-it-works">SwitchTab’s default shortcuts</a> with both switchers enabled.</p>
           <ol>
-            <li>Hold <kbd>Command</kbd> and tap <kbd>Tab</kbd> until you reach Preview.</li>
-            <li>Keep holding Command and tap the backtick key to cycle through Preview’s windows.</li>
+            <li>Hold <kbd>Command</kbd> and tap <kbd>Tab</kbd> to open the app list. Press <kbd>2</kbd> to highlight the second app, Preview.</li>
+            <li>Keep holding Command and tap backtick <kbd>`</kbd> to see Preview’s windows.</li>
+            <li>Press <kbd>2</kbd> to highlight the second window, switch-faster.png. Your current window stays in front.</li>
             <li>Release Command to bring the selected window forward, or press <kbd>Esc</kbd> first to cancel.</li>
           </ol>
-          <p>Already in Preview? Start with Command-Backtick. You can also click any window in the switcher to select it.</p>
+          <p>Already in Preview? Start with Command-Backtick. Clicking a window in the switcher brings it forward immediately.</p>
+          <h3>Highlight by number</h3>
+          <p>With the app or window list open, keep holding the shortcut’s modifier keys. Press <kbd>1</kbd> through <kbd>9</kbd> on the number row to highlight that position, or <kbd>0</kbd> for the tenth item. If the position is empty, the highlight stays where it is.</p>
           <a href="/#demo">Watch the switching demo</a>
         </section>
         <section id="troubleshooting" aria-labelledby="troubleshooting-title">
@@ -113,6 +116,8 @@
           <p>Allow Accessibility for SwitchTab. In SwitchTab Settings &gt; Shortcuts, turn on Application Switching and check for shortcut conflicts.</p>
           <h3>Command-Backtick is unavailable</h3>
           <p>macOS can reserve this shortcut. Open How to Use from the menu bar to see whether SwitchTab is using Option-Control-Backtick. You can change it in Settings &gt; Shortcuts.</p>
+          <h3>Number keys don’t move the highlight</h3>
+          <p>Use SwitchTab 1.1.36 or later. If you opened the window list with Option-Control-Backtick, keep holding Option and Control as you press a number. Custom switching shortcuts take priority.</p>
           <h3>Window previews are missing</h3>
           <p>Allow Screen Recording to see previews. You can still switch by title without it. Some windows may have no preview even with permission.</p>
           <h3>How do I get the macOS switcher back?</h3>
