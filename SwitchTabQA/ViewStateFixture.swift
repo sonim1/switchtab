@@ -109,7 +109,10 @@ final class ViewStateFixtureDelegate: NSObject, NSApplicationDelegate, NSWindowD
         )
         let controller = NSHostingController(rootView: AboutSwitchTabView(
             content: content,
-            onContactSupport: {},
+            sendFeedback: { feedback in
+                try await Task.sleep(for: .milliseconds(500))
+                if feedback.email == "fail@example.com" { throw URLError(.notConnectedToInternet) }
+            },
             onAcknowledgments: {}
         ))
         controller.sizingOptions = []
