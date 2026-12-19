@@ -80,6 +80,12 @@ placeholders distinguish loading, unavailable captures, and missing preview
 permission. The local About dashboard counts window-shortcut uses, including
 repeated presses and cancelled selections, rather than successful focus changes.
 
+To report a problem or suggest a change, open **About SwitchTab > Contact Support**
+from the menu bar. When you select **Send**, SwitchTab sends your email address
+and message to admin@royjen.com along with the app name, version, build number,
+macOS version and processor architecture. Window titles, previews and usage
+counts stay on your Mac.
+
 Fresh installations enable both switching modes by default. Existing
 installations preserve an explicit previous application-switcher choice; when
 no previous choice can be detected, application switching remains disabled.

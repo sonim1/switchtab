@@ -88,6 +88,7 @@ jobs:
           for test_script in "${release_tests[@]}"; do
             bash "$test_script"
           done
+          node --test feedback/worker.test.mjs
 
       - name: Run Swift tests
         shell: bash

@@ -10,7 +10,13 @@ rtk proxy scripts/run-native-view-fixture.sh
 
 Use the fixture menu for both denied permissions, either denied permission, granted permissions, About and light/dark appearance. The full production Settings view uses an isolated preferences suite and a fake login service. The update section is absent because the fixture does not inject Sparkle.
 
-Do not change host permissions through this fixture: its Allow buttons retain the production System Settings/Finder recovery action. Rendering a denied state does not revoke TCC. About's support/acknowledgment callbacks are inert in the fixture; use the real app to verify those entries.
+Do not change host permissions through this fixture: its Allow buttons retain the production System Settings/Finder recovery action. Rendering a denied state does not revoke TCC. Acknowledgments is inert in the fixture.
+
+Choose Fixture > About > Contact Support. The fixture simulates delivery locally.
+Check that Send is disabled for an invalid address or blank message. Use
+`fail@example.com` to exercise the failure state, verify the draft is intact,
+then change the address to `user@example.com` and retry. Check that Done closes
+the sheet and reopening it starts with empty fields.
 
 Check full inline recovery paths, independent Allow buttons, readable Enabled/error text, slider Increment/Decrement, toggle round trips, original restored values and keyboard/AX access. The fixture owner cancels recording when its Settings window closes.
 

@@ -29,7 +29,6 @@ public final class AboutWindowController {
 
         let initialView = AboutSwitchTabView(
             content: Self.placeholderContent,
-            onContactSupport: Self.openSupportEmail,
             onAcknowledgments: Self.showAcknowledgments
         )
         let hostingController = FloatingPanelFactory.hostingController(
@@ -55,15 +54,10 @@ public final class AboutWindowController {
     public func show() {
         hostingController.rootView = AboutSwitchTabView(
             content: contentProvider(),
-            onContactSupport: Self.openSupportEmail,
             onAcknowledgments: Self.showAcknowledgments
         )
         activationCoordinator.aboutWindowWillShow()
         FloatingPanelFactory.show(window)
-    }
-
-    private static func openSupportEmail() {
-        NSWorkspace.shared.open(Self.supportEmailURL)
     }
 
     private static func showAcknowledgments() {
@@ -79,5 +73,4 @@ public final class AboutWindowController {
         build: "",
         usageDashboard: .empty
     )
-    private static let supportEmailURL = URL(string: "mailto:support@switchtab.app?subject=SwitchTab%20Support")!
 }
